@@ -138,6 +138,8 @@ async function api(path, { method = 'GET', body } = {}) {
 // ---- resource definitions ----
 const S = (n, l, o = {}) => ({ n, l, t: 'text', ...o });
 const STATUS_DP = ['draft', 'published'], STATUS_AI = ['active', 'inactive'];
+// Optional translations: adds "in Afaan Oromoo" / "in Amharic" fields next to the English one. Empty = the English text is shown.
+const TR = (n, l, o = {}) => [S(n + '_om', l + ' in Afaan Oromoo (optional)', o), S(n + '_am', l + ' in Amharic (optional)', o)];
 const RES = {
   skills: { label: 'Skills', one: 'skill', cols: ['skill_name', 'category', 'proficiency_level', 'status'], status: STATUS_AI, fields: [
     S('skill_name', 'Skill name', { req: 1 }), S('category', 'Category', { req: 1 }), S('description', 'Description'),
@@ -145,12 +147,15 @@ const RES = {
   projects: { label: 'Projects', one: 'project', cols: ['title', 'category_id', 'status', 'featured', 'completion_date'], status: STATUS_DP, fields: [
     S('title', 'Title', { req: 1 }), S('short_description', 'Short description', { t: 'textarea', rows: 2 }), S('full_description', 'Full description', { t: 'textarea', rows: 5 }),
     S('problem_statement', 'Problem statement', { t: 'textarea', rows: 3 }), S('objectives', 'Objectives', { t: 'textarea', rows: 3 }), S('main_functionalities', 'Main functionalities', { t: 'textarea', rows: 3 }),
+    ...TR('title', 'Title'), ...TR('short_description', 'Short description', { t: 'textarea', rows: 2 }), ...TR('full_description', 'Full description', { t: 'textarea', rows: 4 }),
+    ...TR('problem_statement', 'Problem statement', { t: 'textarea', rows: 3 }), ...TR('objectives', 'Objectives', { t: 'textarea', rows: 3 }), ...TR('main_functionalities', 'Main functionalities', { t: 'textarea', rows: 3 }),
     S('technologies', 'Technologies (comma separated)'), S('category_id', 'Category', { t: 'select', opts: 'cats' }), S('completion_date', 'Completion date', { t: 'date' }),
     S('github_url', 'GitHub URL', { t: 'url' }), S('live_demo_url', 'Live demo URL', { t: 'url' }),
     S('status', 'Status', { t: 'select', opts: STATUS_DP }), S('featured', 'Featured project', { t: 'checkbox' }), S('thumbnail', 'Thumbnail image (auto-resized)', { t: 'file', accept: 'image/jpeg,image/png,image/webp' }), S('images_text', 'Screenshot image URLs (one per line)', { t: 'textarea', rows: 3 })] },
   'project-categories': { label: 'Categories', one: 'category', cols: ['category_name', 'description'], fields: [S('category_name', 'Name', { req: 1 }), S('description', 'Description')] },
   education: { label: 'Education', one: 'record', cols: ['degree', 'institution_name', 'academic_status', 'status'], status: STATUS_DP, fields: [
     S('institution_name', 'Institution', { req: 1 }), S('degree', 'Degree / qualification', { req: 1 }), S('department', 'Department'),
+    ...TR('institution_name', 'Institution'), ...TR('degree', 'Degree / qualification'), ...TR('department', 'Department'), ...TR('description', 'Description', { t: 'textarea', rows: 3 }),
     S('start_date', 'Start date', { t: 'date' }), S('end_date', 'Graduation date', { t: 'date' }), S('academic_status', 'Academic status', { t: 'select', opts: ['completed', 'in_progress', 'paused'] }),
     S('description', 'Description', { t: 'textarea', rows: 3 }), S('display_order', 'Display order', { t: 'number' }), S('status', 'Status', { t: 'select', opts: STATUS_DP }),
     S('institution_logo', 'Institution logo (optional)', { t: 'file', accept: 'image/jpeg,image/png,image/webp' })] },
@@ -160,11 +165,12 @@ const RES = {
     S('file_url', 'Certificate file URL (image or PDF link, e.g. cert1.pdf uploaded to this repo)')] },
   experience: { label: 'Experience', one: 'record', cols: ['job_title', 'organization_name', 'employment_type', 'is_current', 'status'], status: STATUS_DP, fields: [
     S('organization_name', 'Organization', { req: 1 }), S('job_title', 'Job title', { req: 1 }),
+    ...TR('organization_name', 'Organization'), ...TR('job_title', 'Job title'), ...TR('responsibilities', 'Responsibilities', { t: 'textarea', rows: 3 }), ...TR('achievements', 'Achievements', { t: 'textarea', rows: 3 }),
     S('employment_type', 'Type', { t: 'select', opts: ['internship', 'freelance', 'employment', 'volunteer', 'practical_training'] }),
     S('start_date', 'Start date', { t: 'date' }), S('end_date', 'End date', { t: 'date' }), S('is_current', 'Current position', { t: 'checkbox' }),
     S('responsibilities', 'Responsibilities', { t: 'textarea', rows: 3 }), S('achievements', 'Achievements', { t: 'textarea', rows: 3 }), S('status', 'Status', { t: 'select', opts: STATUS_DP })] },
   services: { label: 'Services', one: 'service', cols: ['service_title', 'display_order', 'status'], status: STATUS_AI, fields: [
-    S('service_title', 'Title', { req: 1 }), S('description', 'Description', { t: 'textarea', rows: 3 }), S('technologies', 'Technologies (comma separated)'), S('icon', 'Icon (optional)'),
+    S('service_title', 'Title', { req: 1 }), S('description', 'Description', { t: 'textarea', rows: 3 }), ...TR('service_title', 'Title'), ...TR('description', 'Description', { t: 'textarea', rows: 3 }), S('technologies', 'Technologies (comma separated)'), S('icon', 'Icon (optional)'),
     S('display_order', 'Display order', { t: 'number' }), S('status', 'Status', { t: 'select', opts: STATUS_AI })] },
   posts: { label: 'Blog', one: 'article', cols: ['title', 'published_date', 'status'], status: STATUS_DP, fields: [
     S('title', 'Title', { req: 1 }), S('summary', 'Short summary (shown on the card)', { t: 'textarea', rows: 2 }), S('content', 'Article text (blank line = new paragraph)', { t: 'textarea', rows: 12, req: 1 }),
@@ -178,7 +184,10 @@ const RES = {
 const IMG = 'image/jpeg,image/png,image/webp';
 const PROFILE = [S('full_name', 'Full name', { req: 1 }), S('professional_title', 'Professional title (use | to type several, e.g. Web Developer | Problem Solver)'), S('tagline', 'Tagline'), S('biography', 'Biography', { t: 'textarea', rows: 5 }),
   S('tagline_om', 'Tagline in Afaan Oromoo (optional)'), S('tagline_am', 'Tagline in Amharic (optional)'), S('biography_om', 'Biography in Afaan Oromoo (optional)', { t: 'textarea', rows: 4 }), S('biography_am', 'Biography in Amharic (optional)', { t: 'textarea', rows: 4 }),
-  S('career_interests', 'Career interests', { t: 'textarea', rows: 2 }), S('professional_goals', 'Professional goals', { t: 'textarea', rows: 2 }), S('current_status', 'Current status'),
+  S('full_name_om', 'Full name in Afaan Oromoo (optional)'), S('full_name_am', 'Full name in Amharic (optional)'),
+  S('professional_title_om', 'Professional title in Afaan Oromoo (optional, use | for several)'), S('professional_title_am', 'Professional title in Amharic (optional, use | for several)'),
+  S('career_interests', 'Career interests', { t: 'textarea', rows: 2 }), S('career_interests_om', 'Career interests in Afaan Oromoo (optional)', { t: 'textarea', rows: 2 }), S('career_interests_am', 'Career interests in Amharic (optional)', { t: 'textarea', rows: 2 }),
+  S('professional_goals', 'Professional goals', { t: 'textarea', rows: 2 }), S('professional_goals_om', 'Professional goals in Afaan Oromoo (optional)', { t: 'textarea', rows: 2 }), S('professional_goals_am', 'Professional goals in Amharic (optional)', { t: 'textarea', rows: 2 }), S('current_status', 'Current status'),
   S('email', 'Public email', { t: 'email' }), S('phone', 'Phone'), S('location', 'Location'), S('github_url', 'GitHub URL', { t: 'url' }), S('linkedin_url', 'LinkedIn URL', { t: 'url' }),
   S('profile_image', 'Profile photo (round picture)', { t: 'file', accept: IMG }), S('open_to_work', 'Show the green "Open to work" badge', { t: 'checkbox' }), S('availability_text', 'Badge text (e.g. Open to work, Available for internships)'), S('hire_url', 'Hire me button link (e.g. Calendly or Telegram link). Empty = use my Telegram/WhatsApp or the contact form', { t: 'url' }),
   S('cover_image', 'Background photo (behind the top of your site, wide photo works best)', { t: 'file', accept: IMG }), S('cover_style', 'Background style', { t: 'select', opts: ['full background', 'banner (Facebook style)'] }), S('cover_position', 'Background photo: which part to show', { t: 'select', opts: ['top', 'center', 'bottom'] }), S('cv_url', 'CV file URL (e.g. cv.pdf uploaded to this repo, or a Drive link)')];

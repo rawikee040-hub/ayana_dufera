@@ -2,7 +2,7 @@
 // API base: same-origin by default. Override by defining window.PORTFOLIO_API before this script.
 import { db, fs } from './fb.js';
 import * as cfg from './firebase-config.js';
-import './i18n.js';
+import { tx } from './i18n.js';
 const { collection, getDocs, getDoc, doc, query, where, addDoc, serverTimestamp, setDoc, increment } = fs;
 // Visitor statistics (Google Analytics via Firebase). View them in Firebase console > Analytics.
 if (!new URLSearchParams(location.search).has('demo') && !['localhost', '127.0.0.1'].includes(location.hostname)) {
@@ -29,8 +29,11 @@ function h(tag, attrs = {}, ...kids) {
   return e;
 }
 const safe = (u) => { try { const x = new URL(u, location.href); return ['http:', 'https:'].includes(x.protocol) ? x.href : null; } catch { return null; } };
-const fmt = (d) => d ? new Date(d + 'T00:00:00').toLocaleDateString(undefined, { year: 'numeric', month: 'short' }) : '';
-const range = (a, b, cur) => [fmt(a), cur ? 'Present' : fmt(b)].filter(Boolean).join(' – ');
+const LANG = () => document.documentElement.lang;
+// Translated field of a record: uses title_om / title_am ... when filled in Admin, otherwise the English text.
+const loc = (o, k) => (o && (o[k + '_' + LANG()] || o[k])) || '';
+const fmt = (d) => { if (!d) return ''; const dt = new Date(d + 'T00:00:00'), l = LANG(); try { return dt.toLocaleDateString(l === 'en' ? undefined : l, { year: 'numeric', month: 'short' }); } catch { return dt.toLocaleDateString(undefined, { year: 'numeric', month: 'short' }); } };
+const range = (a, b, cur) => [fmt(a), cur ? tx('d_present') : fmt(b)].filter(Boolean).join(' – ');
 const link = (label, url, cls) => { const u = safe(url); return u ? h('a', { href: u, target: '_blank', rel: 'noopener noreferrer', class: cls, text: label }) : null; };
 const empty = (box, msg) => box.replaceChildren(h('p', { class: 'muted', text: msg }));
 
@@ -66,7 +69,7 @@ async function get(path, params = {}) {
     projectCache ||= await rows('projects', 'published');
     if (path !== '/projects') return projectCache.find((p) => p.id === path.split('/')[2]);
     const q = str(params.q).toLowerCase();
-    return projectCache.filter((p) => (!params.category || p.category_id === params.category) && (!q || [p.title, p.category_name, (p.technologies || []).join(' ')].join(' ').toLowerCase().includes(q)))
+    return projectCache.filter((p) => (!params.category || p.category_id === params.category) && (!q || [p.title, loc(p, 'title'), p.category_name, (p.technologies || []).join(' ')].join(' ').toLowerCase().includes(q)))
       .sort((a, b) => (b.featured | 0) - (a.featured | 0) || str(b.completion_date).localeCompare(str(a.completion_date)));
   }
   const [c, s] = PUB[path]; const r = await rows(c, s);
@@ -91,13 +94,14 @@ $('#year').textContent = new Date().getFullYear();
 // ---- renderers ----
 // Typing animation for the title line. Use | to type several titles one after another, e.g. "Web Developer | Problem Solver".
 function typeTitle(el, text) {
-  const phrases = text.split('|').map((s) => s.trim()).filter(Boolean);
+  const phrases = text.split('|').map((s) => s.trim()).filter(Boolean), run = (el._run = (el._run || 0) + 1);
   if (!phrases.length) { el.textContent = ''; return; }
   el.textContent = ''; el.setAttribute('aria-label', phrases.join(', ')); el.style.minHeight = '1.6em';
   const span = h('span', { 'aria-hidden': 'true' }), caret = h('span', { class: 'caret', 'aria-hidden': 'true' }); el.append(span, caret);
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) { span.textContent = phrases.join(' · '); caret.remove(); return; }
   let pi = 0, ci = 0, del = false;
   const step = () => {
+    if (el._run !== run) return;
     const w = phrases[pi]; ci += del ? -1 : 1; span.textContent = w.slice(0, ci); let d = del ? 35 : 75;
     if (!del && ci === w.length) { if (phrases.length === 1) { setTimeout(() => caret.remove(), 2500); return; } d = 1700; del = true; }
     else if (del && ci === 0) { del = false; pi = (pi + 1) % phrases.length; d = 350; }
@@ -120,10 +124,24 @@ async function loadGithub(url) {
   } catch {}
 }
 let profileData = null;
-// Translated content: fill tagline_om / tagline_am / biography_om / biography_am in Admin > Profile (falls back to English).
+// Translated content: fill the "in Afaan Oromoo" / "in Amharic" fields (name, title, tagline, biography, career interests, goals) in Admin > Profile. Missing translations fall back to English.
 const tr = (k) => { const l = document.documentElement.lang; return (profileData && profileData[k + '_' + l]) || (profileData && profileData[k]) || ''; };
-function applyContentLang() { if (!profileData) return; const t = $('#hTag'), b = $('#bioP'); if (t) t.textContent = tr('tagline'); if (b) b.textContent = tr('biography'); }
+const TXT_LABELS = {
+  om: { career_interests: 'Fedhii hojii', professional_goals: 'Kaayyoo ogummaa', current_status: 'Haala yeroo ammaa', location: 'Iddoo' },
+  am: { career_interests: 'የሙያ ፍላጎት', professional_goals: 'የሙያ ግቦች', current_status: 'አሁን ያለሁበት ሁኔታ', location: 'አድራሻ' },
+};
+function applyContentLang() {
+  if (!profileData) return;
+  const p = profileData, set = (id, k) => { const e = $(id); if (e) e.textContent = tr(k); };
+  set('#hName', 'full_name'); set('#hTag', 'tagline'); set('#bioP', 'biography'); set('#careerP', 'career_interests'); set('#goalsP', 'professional_goals');
+  const title = tr('professional_title'); typeTitle($('#hTitle'), title);
+  document.title = tr('full_name') + (title ? ' | ' + title.split('|')[0].trim() : '');
+  const L = TXT_LABELS[document.documentElement.lang] || {};
+  document.querySelectorAll('[data-pk]').forEach((e) => { e.textContent = L[e.dataset.pk] || e.dataset.en; });
+}
 document.addEventListener('langchange', applyContentLang);
+// Re-draw the translated lists when the visitor switches language.
+document.addEventListener('langchange', () => { if (restArgs) renderRest(...restArgs); if (projectCache) loadProjects(); });
 // Scroll-spy: highlight the menu link of the section being read.
 (function spy() {
   if (!('IntersectionObserver' in window)) return;
@@ -161,8 +179,8 @@ function renderProfile(p) {
 
   const about = [];
   if (p.biography) about.push(h('p', { id: 'bioP', text: p.biography }));
-  [['Career interests', p.career_interests], ['Professional goals', p.professional_goals], ['Current status', p.current_status], ['Location', p.location]]
-    .forEach(([t, v]) => { if (v) about.push(h('h3', { text: t }), h('p', { text: v })); });
+  [['Career interests', 'career_interests', 'careerP'], ['Professional goals', 'professional_goals', 'goalsP'], ['Current status', 'current_status'], ['Location', 'location']]
+    .forEach(([t, k, id]) => { const v = p[k]; if (v) about.push(h('h3', { text: t, 'data-pk': k, 'data-en': t }), h('p', id ? { id, text: v } : { text: v })); });
   applyContentLang();
   about.length ? $('#aboutBox').replaceChildren(...about) : empty($('#aboutBox'), 'No information added yet.');
 
@@ -198,9 +216,9 @@ function renderSkills(list) {
 function projectCard(p) {
   const thumb = h('div', { class: 'thumb' });
   if (p.thumbnail_url) thumb.style.backgroundImage = `url("${encodeURI(p.thumbnail_url)}")`;
-  return h('button', { class: 'card', type: 'button', onclick: () => openProject(p.id), 'aria-label': 'View details: ' + p.title },
-    thumb, p.featured && h('span', { class: 'badge-feat', text: '★ Featured' }), p.category_name && h('span', { class: 'muted', text: p.category_name }), h('h3', { text: p.title }),
-    p.short_description && h('p', { class: 'muted', text: p.short_description }),
+  return h('button', { class: 'card', type: 'button', onclick: () => openProject(p.id), 'aria-label': 'View details: ' + loc(p, 'title') },
+    thumb, p.featured && h('span', { class: 'badge-feat', text: '★ ' + tx('d_featured') }), p.category_name && h('span', { class: 'muted', text: p.category_name }), h('h3', { text: loc(p, 'title') }),
+    loc(p, 'short_description') && h('p', { class: 'muted', text: loc(p, 'short_description') }),
     h('div', { class: 'chips' }, (p.technologies || []).map((t) => h('span', { class: 'chip', text: t }))));
 }
 let projTimer;
@@ -228,16 +246,16 @@ async function openProject(id) {
   try {
     const p = await get('/projects/' + id);
     if (!p) throw new Error('missing');
-    share.replaceChildren(h('button', { class: 'btn ghost', type: 'button', onclick: async (e) => { const u = location.href; try { if (navigator.share) await navigator.share({ title: p.title, url: u }); else { await navigator.clipboard.writeText(u); e.target.textContent = 'Link copied ✓'; } } catch {} } }, 'Share this project'));
+    share.replaceChildren(h('button', { class: 'btn ghost', type: 'button', onclick: async (e) => { const u = location.href; try { if (navigator.share) await navigator.share({ title: loc(p, 'title'), url: u }); else { await navigator.clipboard.writeText(u); e.target.textContent = 'Link copied ✓'; } } catch {} } }, tx('d_share')));
     const sec = (t, v) => v ? [h('h4', { text: t }), h('p', { text: v })] : [];
     body.replaceChildren(
       p.category_name && h('span', { class: 'muted', text: p.category_name }),
-      h('h3', { id: 'dTitle', text: p.title }),
+      h('h3', { id: 'dTitle', text: loc(p, 'title') }),
       h('div', { class: 'chips' }, (p.technologies || []).map((t) => h('span', { class: 'chip', text: t }))),
-      sec('Overview', p.full_description || p.short_description), sec('Problem', p.problem_statement), sec('Objectives', p.objectives), sec('Main functionality', p.main_functionalities),
-      p.completion_date && h('p', { class: 'muted', text: 'Completed: ' + fmt(p.completion_date) }),
-      p.images && p.images.length ? h('div', { class: 'shots' }, p.images.map((i) => h('img', { src: i.url, alt: i.alt_text || p.title + ' screenshot', loading: 'lazy' }))) : null,
-      h('div', { class: 'cta' }, link('GitHub Repository', p.github_url, 'btn'), link('Live Demo', p.live_demo_url, 'btn primary')));
+      sec(tx('d_overview'), loc(p, 'full_description') || loc(p, 'short_description')), sec(tx('d_problem'), loc(p, 'problem_statement')), sec(tx('d_objectives'), loc(p, 'objectives')), sec(tx('d_func'), loc(p, 'main_functionalities')),
+      p.completion_date && h('p', { class: 'muted', text: tx('d_completed') + ': ' + fmt(p.completion_date) }),
+      p.images && p.images.length ? h('div', { class: 'shots' }, p.images.map((i) => h('img', { src: i.url, alt: i.alt_text || loc(p, 'title') + ' screenshot', loading: 'lazy' }))) : null,
+      h('div', { class: 'cta' }, link(tx('d_repo'), p.github_url, 'btn'), link(tx('d_demo'), p.live_demo_url, 'btn primary')));
     const imgs = [...body.querySelectorAll('.shots img')];
     imgs.forEach((im, i) => { im.tabIndex = 0; im.title = 'Tap to enlarge'; im.onclick = () => openLb(imgs.map((x) => ({ src: x.src, alt: x.alt })), i); im.onkeydown = (e) => { if (e.key === 'Enter') im.click(); }; });
   } catch { body.replaceChildren(h('p', { class: 'bad', text: 'Could not load this project.' })); }
@@ -268,21 +286,23 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.se
 
 const listSection = (box, items, msg, build) => items && items.length ? box.replaceChildren(...items.map(build)) : empty(box, msg);
 
+let restArgs = null;
 function renderRest(edu, certs, exp, svc, soc) {
+  restArgs = [edu, certs, exp, svc, soc];
   listSection($('#eduBox'), edu, 'No education records yet.', (e) => h('div', { class: 'card' },
-    h('h3', { text: e.degree }), h('p', { text: e.institution_name + (e.department ? ' · ' + e.department : '') }),
-    h('p', { class: 'muted when', text: [range(e.start_date, e.end_date, e.academic_status === 'in_progress'), e.academic_status === 'in_progress' ? 'In progress' : ''].filter(Boolean).join(' · ') }),
-    e.description && h('p', { text: e.description })));
+    h('h3', { text: loc(e, 'degree') }), h('p', { text: loc(e, 'institution_name') + (loc(e, 'department') ? ' · ' + loc(e, 'department') : '') }),
+    h('p', { class: 'muted when', text: [range(e.start_date, e.end_date, e.academic_status === 'in_progress'), e.academic_status === 'in_progress' ? tx('d_inprog') : ''].filter(Boolean).join(' · ') }),
+    loc(e, 'description') && h('p', { text: loc(e, 'description') })));
   listSection($('#certBox'), certs && certs.data ? certs.data : certs, 'No certificates published yet.', (c) => h('div', { class: 'card' },
     h('h3', { text: c.certificate_name }), h('p', { text: c.issuing_organization }), c.issue_date && h('p', { class: 'muted', text: fmt(c.issue_date) }),
     c.description && h('p', { class: 'muted', text: c.description }),
-    h('div', { class: 'cta' }, link('View', c.file_url, 'btn'), link('Verify', c.verification_url, 'btn ghost'))));
+    h('div', { class: 'cta' }, link(tx('d_view'), c.file_url, 'btn'), link(tx('d_verify'), c.verification_url, 'btn ghost'))));
   listSection($('#expBox'), exp, 'No experience records yet.', (x) => h('div', { class: 'card' },
-    h('h3', { text: x.job_title }), h('p', { text: x.organization_name + ' · ' + String(x.employment_type || '').replace('_', ' ') }),
+    h('h3', { text: loc(x, 'job_title') }), h('p', { text: loc(x, 'organization_name') + ' · ' + (x.employment_type ? tx('e_' + x.employment_type, String(x.employment_type).replace(/_/g, ' ')) : '') }),
     h('p', { class: 'muted when', text: range(x.start_date, x.end_date, x.is_current) }),
-    x.responsibilities && h('p', { text: x.responsibilities }), x.achievements && h('p', { class: 'muted', text: x.achievements })));
+    loc(x, 'responsibilities') && h('p', { text: loc(x, 'responsibilities') }), loc(x, 'achievements') && h('p', { class: 'muted', text: loc(x, 'achievements') })));
   listSection($('#svcBox'), svc, 'No services listed yet.', (s) => h('div', { class: 'card' },
-    h('h3', { text: s.service_title }), s.description && h('p', { class: 'muted', text: s.description }),
+    h('h3', { text: loc(s, 'service_title') }), loc(s, 'description') && h('p', { class: 'muted', text: loc(s, 'description') }),
     h('div', { class: 'chips' }, (s.technologies || []).map((t) => h('span', { class: 'chip', text: t })))));
   const chat = (soc || []).find((s) => /telegram|whatsapp/i.test(s.platform_name) && safe(s.profile_url));
   if (chat) { chatUrl = safe(chat.profile_url); applyHire(); const f = $('#fab'); f.href = safe(chat.profile_url); f.target = '_blank'; f.rel = 'noopener noreferrer'; f.textContent = 'Chat on ' + chat.platform_name; }
@@ -337,6 +357,18 @@ window.addEventListener('scroll', () => { topBtn.hidden = window.scrollY < 700; 
 
 // ---- contact form ----
 const form = $('#form');
+// Spam protection: (1) hidden honeypot field, (2) bots that submit in under 3 seconds, (3) per-browser limits: 1 message per minute, 3 per hour, no repeats.
+const formOpened = Date.now(), MSG_LOG = 'msgLog';
+const readLog = () => { try { return (JSON.parse(localStorage.getItem(MSG_LOG)) || []).filter((x) => Date.now() - x.t < 3600000); } catch { return []; } };
+const writeLog = (l) => { try { localStorage.setItem(MSG_LOG, JSON.stringify(l)); } catch {} };
+const sig = (d) => (d.email + '|' + d.subject + '|' + d.message).toLowerCase().replace(/\s+/g, ' ').trim().slice(0, 300);
+function throttled(d) {
+  const log = readLog(), last = log[log.length - 1];
+  if (last && Date.now() - last.t < 60000) return 'Please wait a minute before sending another message.';
+  if (log.length >= 3) return 'You have sent several messages already. Please try again later, or contact me by email.';
+  if (log.some((x) => x.s === sig(d))) return 'This message was already sent. Thank you!';
+  return '';
+}
 form.addEventListener('submit', async (e) => {
   e.preventDefault();
   const msg = $('#formMsg'); msg.className = ''; msg.textContent = '';
@@ -352,10 +384,13 @@ form.addEventListener('submit', async (e) => {
   const btn = $('#sendBtn'); btn.disabled = true; btn.textContent = 'Sending…';
   try {
     if (DEMO) throw new Error('Demo mode: messages are not sent.');
-    if (data.website) { form.reset(); msg.className = 'ok'; msg.textContent = 'Message sent. Thank you!'; return; }
+    // Bots: filled the hidden field or submitted instantly. Pretend it worked so they do not retry, but send nothing.
+    if (data.website || Date.now() - formOpened < 3000) { form.reset(); msg.className = 'ok'; msg.textContent = 'Message sent. Thank you!'; return; }
+    const wait = throttled(data); if (wait) throw new Error(wait);
     try { await addDoc(collection(db, 'messages'), { name: data.name.trim(), email: data.email.trim(), subject: data.subject.trim(), message: data.message.trim(), is_read: false, created_at: serverTimestamp() }); }
     catch { throw new Error('Could not send your message. Please try again later.'); }
     if (cfg.notifyEmail) fetch('https://formsubmit.co/ajax/' + encodeURIComponent(cfg.notifyEmail), { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify({ _subject: 'New portfolio message: ' + data.subject.trim(), name: data.name.trim(), email: data.email.trim(), message: data.message.trim() }) }).catch(() => {});
+    writeLog([...readLog(), { t: Date.now(), s: sig(data) }]);
     form.reset(); msg.className = 'ok'; msg.textContent = 'Message sent. Thank you!';
   } catch (err) { msg.className = 'bad'; msg.textContent = err.message; }
   finally { btn.disabled = false; btn.textContent = 'Send Message'; }
