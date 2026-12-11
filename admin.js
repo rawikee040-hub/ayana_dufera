@@ -179,7 +179,7 @@ const IMG = 'image/jpeg,image/png,image/webp';
 const PROFILE = [S('full_name', 'Full name', { req: 1 }), S('professional_title', 'Professional title'), S('tagline', 'Tagline'), S('biography', 'Biography', { t: 'textarea', rows: 5 }),
   S('career_interests', 'Career interests', { t: 'textarea', rows: 2 }), S('professional_goals', 'Professional goals', { t: 'textarea', rows: 2 }), S('current_status', 'Current status'),
   S('email', 'Public email', { t: 'email' }), S('phone', 'Phone'), S('location', 'Location'), S('github_url', 'GitHub URL', { t: 'url' }), S('linkedin_url', 'LinkedIn URL', { t: 'url' }),
-  S('profile_image', 'Profile photo', { t: 'file', accept: IMG }), S('cv_url', 'CV file URL (e.g. cv.pdf uploaded to this repo, or a Drive link)')];
+  S('profile_image', 'Profile photo (round picture)', { t: 'file', accept: IMG }), S('cover_image', 'Background photo (behind the top of your site, wide photo works best)', { t: 'file', accept: IMG }), S('cv_url', 'CV file URL (e.g. cv.pdf uploaded to this repo, or a Drive link)')];
 const SETTINGS = [S('site_name', 'Website name'), S('professional_title', 'Professional title'), S('contact_email', 'Contact email', { t: 'email' }), S('footer_text', 'Footer text', { t: 'textarea', rows: 2 }),
   S('meta_description', 'SEO description', { t: 'textarea', rows: 2 }), S('meta_keywords', 'SEO keywords'), S('default_theme', 'Default theme', { t: 'select', opts: ['dark', 'light'] })];
 
