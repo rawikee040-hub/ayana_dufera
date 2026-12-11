@@ -76,3 +76,15 @@ body{overflow-x:clip}
 /* background photo: clearer picture, fade only toward the bottom */
 .cover.on{background:linear-gradient(rgba(0,0,0,.3),rgba(0,0,0,.1)),var(--cover) center/cover no-repeat;background:linear-gradient(to bottom,color-mix(in srgb,var(--bg) 18%,transparent) 0%,color-mix(in srgb,var(--bg) 32%,transparent) 55%,var(--bg) 100%),var(--cover) center/cover no-repeat}
 .cover.on~div{text-shadow:0 1px 10px color-mix(in srgb,var(--bg) 85%,transparent)}
+
+/* Facebook-style profile: wide cover photo with the round photo overlapping its bottom edge */
+.hero.fb{display:grid;grid-template-columns:1fr;align-items:start;gap:0;min-height:0;padding-top:16px;--av:168px;text-align:left}
+.hero.fb .cover,.hero.fb .cover.on{display:block;position:static;transform:none;width:100%;grid-row:1;grid-column:1;aspect-ratio:820/312;max-height:380px;border-radius:16px;z-index:auto;background:var(--cover) center/cover no-repeat}
+.hero.fb .avatar{grid-row:1;grid-column:1;align-self:end;justify-self:start;margin:0 0 calc(var(--av) / -2) 24px;width:var(--av);z-index:2;box-shadow:0 0 0 5px var(--bg),0 6px 20px rgba(0,0,0,.35)}
+.hero.fb .cover~div:not(.avatar){grid-row:2;grid-column:1;padding:calc(var(--av) / 2 + 16px) 24px 0;text-shadow:none}
+@media(max-width:860px){
+  .hero.fb{--av:150px;text-align:center}
+  .hero.fb .cover,.hero.fb .cover.on{aspect-ratio:2/1}
+  .hero.fb .avatar{justify-self:center;margin-left:0;order:0}
+  .hero.fb .cover~div:not(.avatar){padding:calc(var(--av) / 2 + 14px) 0 0}
+}

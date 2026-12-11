@@ -30,16 +30,16 @@ const paged = (rowsAll, p) => { const per = +p.get('per_page') || 15, pg = Math.
   return out(rowsAll.slice((pg - 1) * per, pg * per), { page: pg, per_page: per, total: rowsAll.length, total_pages: Math.max(1, Math.ceil(rowsAll.length / per)) }); };
 const all = async (c) => (await getDocs(collection(db, c))).docs.map((x) => ({ id: x.id, ...x.data() }));
 
-function toDataUrl(file) {
+function toDataUrl(file, big) {
   return new Promise((res, rej) => {
     const img = new Image(), url = URL.createObjectURL(file);
     img.onload = () => {
-      for (const [max, q] of [[900, 0.8], [600, 0.7], [400, 0.6]]) {
+      for (const [max, q] of (big ? [[1400, 0.8], [1100, 0.75], [900, 0.7], [600, 0.6], [400, 0.6]] : [[900, 0.8], [600, 0.7], [400, 0.6]])) {
         const s = Math.min(1, max / Math.max(img.width, img.height)), c = document.createElement('canvas');
         c.width = Math.round(img.width * s); c.height = Math.round(img.height * s);
         const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(img, 0, 0, c.width, c.height);
         const d = c.toDataURL('image/jpeg', q);
-        if (d.length < 300000 || max === 400) { URL.revokeObjectURL(url); return res(d); }
+        if (d.length < (big ? 450000 : 300000) || max === 400) { URL.revokeObjectURL(url); return res(d); }
       }
     };
     img.onerror = () => rej(fail('Could not read that image.'));
@@ -57,7 +57,7 @@ async function fromForm(fields, fd) {
   for (const f of fields) {
     if (f.t === 'file') {
       const file = fd.get(f.n);
-      if (file && file.size) d[f.n + '_url'] = await toDataUrl(file); else if (fd.get('remove_' + f.n)) d[f.n + '_url'] = '';
+      if (file && file.size) d[f.n + '_url'] = await toDataUrl(file, f.n === 'cover_image'); else if (fd.get('remove_' + f.n)) d[f.n + '_url'] = '';
       continue;
     }
     const v = String(fd.get(f.n) ?? '').trim();

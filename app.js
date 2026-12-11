@@ -96,7 +96,7 @@ function renderProfile(p) {
   $('#hTag').textContent = p.tagline || '';
   document.title = p.full_name + (p.professional_title ? ' | ' + p.professional_title : '');
   try { const ld = document.createElement('script'); ld.type = 'application/ld+json'; ld.textContent = JSON.stringify({ '@context': 'https://schema.org', '@type': 'Person', name: p.full_name, jobTitle: p.professional_title || undefined, description: p.tagline || undefined, url: location.origin + location.pathname, sameAs: [p.github_url, p.linkedin_url].filter((u) => safe(u)) }); document.head.append(ld); } catch {}
-  if (p.cover_image_url) { const cv = $('#cover'); cv.style.setProperty('--cover', `url("${encodeURI(p.cover_image_url)}")`); cv.classList.add('on'); }
+  if (p.cover_image_url) { const cv = $('#cover'); cv.style.setProperty('--cover', `url("${encodeURI(p.cover_image_url)}")`); cv.classList.add('on'); $('#home').classList.add('fb'); }
   const av = $('#avatar');
   if (p.profile_image_url) av.style.backgroundImage = `url("${encodeURI(p.profile_image_url)}")`; else av.textContent = p.full_name.split(/\s+/).map((w) => w[0]).slice(0, 2).join('').toUpperCase();
   if (p.cv_available) { const b = $('#cvBtn'); b.href = p.cv_url; b.hidden = false; }
