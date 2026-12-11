@@ -73,3 +73,6 @@ dialog::backdrop{background:rgba(0,0,0,.65)}.dlg-in{padding:24px;position:relati
 body{overflow-x:clip}
 .cover{display:none;position:absolute;top:0;bottom:0;left:50%;width:100vw;transform:translateX(-50%);z-index:-1;pointer-events:none}
 .cover.on{display:block;background:linear-gradient(rgba(0,0,0,.55),rgba(0,0,0,.2)),var(--cover) center/cover no-repeat;background:linear-gradient(to bottom,color-mix(in srgb,var(--bg) 62%,transparent),var(--bg)),var(--cover) center/cover no-repeat}
+/* background photo: clearer picture, fade only toward the bottom */
+.cover.on{background:linear-gradient(rgba(0,0,0,.3),rgba(0,0,0,.1)),var(--cover) center/cover no-repeat;background:linear-gradient(to bottom,color-mix(in srgb,var(--bg) 18%,transparent) 0%,color-mix(in srgb,var(--bg) 32%,transparent) 55%,var(--bg) 100%),var(--cover) center/cover no-repeat}
+.cover.on~div{text-shadow:0 1px 10px color-mix(in srgb,var(--bg) 85%,transparent)}
