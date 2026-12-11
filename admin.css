@@ -1,6 +1,6 @@
 :root{--bg:#0b1220;--bg2:#101a30;--card:#15203a;--line:#24324f;--text:#e8edf7;--muted:#9aa8c3;--accent:#4f8cff;--accent2:#8b5cf6;color-scheme:dark}
 @media(prefers-color-scheme:light){:root{--bg:#f5f7fc;--bg2:#fff;--card:#fff;--line:#dbe3f1;--text:#14203a;--muted:#5a6a88;--accent:#2f6df0;--accent2:#7c4dff;color-scheme:light}}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans Ethiopic",sans-serif}
 [hidden]{display:none!important}a{color:var(--accent)}h1,h2{margin:0 0 14px}h3{margin:18px 0 6px}.muted{color:var(--muted)}.bad{color:#ff7b7b;min-height:1.2em}.ok{color:#3ecf8e}
 .btn{padding:8px 14px;border-radius:9px;border:1px solid var(--line);background:var(--bg2);color:var(--text);font:inherit;font-weight:600;cursor:pointer}
 .btn.primary{background:linear-gradient(135deg,var(--accent),var(--accent2));border-color:transparent;color:#fff}.btn.danger{color:#ff7b7b}.btn.sm{padding:4px 10px;font-size:.85rem}.btn:disabled{opacity:.6}
@@ -21,3 +21,6 @@ dialog{width:min(680px,94vw);max-height:92vh;border:1px solid var(--line);border
 .dlg-in{padding:22px;position:relative}.x{position:absolute;right:12px;top:12px}.dlg-in h2{margin-right:44px}.msgbody{white-space:pre-wrap;background:var(--bg2);border:1px solid var(--line);border-radius:10px;padding:12px}
 #toast{position:fixed;bottom:18px;right:18px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 16px;opacity:0;transform:translateY(10px);transition:.25s;pointer-events:none}#toast.show{opacity:1;transform:none}
 @media(max-width:820px){.app{grid-template-columns:1fr}.side{position:static;height:auto;flex-direction:row;flex-wrap:wrap;align-items:center}#nav{display:flex;flex-wrap:wrap;flex:1 1 100%;order:3}.row2{grid-template-columns:1fr}main{padding:16px}}
+
+.bars{display:flex;align-items:flex-end;gap:4px;height:110px;margin:10px 0 18px}.bars div{flex:1;background:linear-gradient(180deg,var(--accent),var(--accent2));border-radius:3px 3px 0 0;min-height:3px}
+.topn{margin:6px 0 0;padding-left:22px}.topn li{margin:4px 0}

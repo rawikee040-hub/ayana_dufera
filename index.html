@@ -18,7 +18,10 @@
 <meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:image" content="https://rawikee040-hub.github.io/ayana_dufera/og-image.png">
-<script>try{var t=localStorage.getItem('theme');if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
+<script>try{var t=localStorage.getItem('theme');if(!t&&matchMedia('(prefers-color-scheme: light)').matches)t='light';if(t){document.documentElement.dataset.theme=t;var m=document.querySelector('meta[name=theme-color]');if(m)m.content=t==='light'?'#f5f7fc':'#0d1321'}}catch(e){}</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Ethiopic:wght@400;600;700&amp;display=swap">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -110,6 +113,19 @@
 <button id="toTop" class="fab top" type="button" aria-label="Back to top" hidden>&uarr;</button>
 <dialog id="lb" class="lb" aria-label="Image viewer"><button class="lb-x" type="button" aria-label="Close">&times;</button><button class="lb-p" type="button" aria-label="Previous image">&lsaquo;</button><img alt=""><button class="lb-n" type="button" aria-label="Next image">&rsaquo;</button><span class="lb-c"></span></dialog>
 <dialog id="dlg" aria-labelledby="dTitle"><div class="dlg-in"><button class="icon-btn close" id="dClose" aria-label="Close">&times;</button><div id="dBody"></div><p id="dShare"></p></div></dialog>
+<dialog id="qdlg" aria-labelledby="qTitle"><div class="dlg-in"><button class="icon-btn close" id="qClose" type="button" aria-label="Close">&times;</button>
+  <h3 id="qTitle" data-i18n="q_title">Request a quote</h3><p class="muted" id="qService"></p>
+  <form id="qform" novalidate>
+    <div class="hp" aria-hidden="true"><label>Website <input name="website" tabindex="-1" autocomplete="off"></label></div>
+    <label data-i18n="f_name">Full name<input name="name" required maxlength="100" autocomplete="name"></label><small class="err" data-for="name"></small>
+    <label data-i18n="f_email">Email address<input name="email" type="email" required maxlength="190" autocomplete="email"></label><small class="err" data-for="email"></small>
+    <label data-i18n="q_biz">Business type<select name="business" required><option value="" data-i18n="q_choose">Choose…</option><option value="School / college" data-i18n="q_b1">School / college</option><option value="Small shop / business" data-i18n="q_b2">Small shop / business</option><option value="Clinic / pharmacy" data-i18n="q_b3">Clinic / pharmacy</option><option value="Organization / NGO" data-i18n="q_b4">Organization / NGO</option><option value="Company" data-i18n="q_b5">Company</option><option value="Other" data-i18n="q_b6">Other</option></select></label><small class="err" data-for="business"></small>
+    <label data-i18n="q_budget">Budget (e.g. 30,000 ETB)<input name="budget" maxlength="100"></label>
+    <label data-i18n="q_deadline">Deadline (optional)<input name="deadline" type="date"></label>
+    <label data-i18n="q_details">Extra details (optional)<textarea name="details" rows="3" maxlength="1500"></textarea></label>
+    <button class="btn primary" id="qSend" type="submit" data-i18n="q_send">Send request</button>
+    <p id="qMsg" role="status" aria-live="polite"></p>
+  </form></div></dialog>
 <script type="module" src="app.js"></script>
 </body>
 </html>

@@ -170,13 +170,15 @@ const RES = {
     S('start_date', 'Start date', { t: 'date' }), S('end_date', 'End date', { t: 'date' }), S('is_current', 'Current position', { t: 'checkbox' }),
     S('responsibilities', 'Responsibilities', { t: 'textarea', rows: 3 }), S('achievements', 'Achievements', { t: 'textarea', rows: 3 }), S('status', 'Status', { t: 'select', opts: STATUS_DP })] },
   services: { label: 'Services', one: 'service', cols: ['service_title', 'display_order', 'status'], status: STATUS_AI, fields: [
-    S('service_title', 'Title', { req: 1 }), S('description', 'Description', { t: 'textarea', rows: 3 }), ...TR('service_title', 'Title'), ...TR('description', 'Description', { t: 'textarea', rows: 3 }), S('technologies', 'Technologies (comma separated)'), S('icon', 'Icon (optional)'),
+    S('service_title', 'Title', { req: 1 }), S('description', 'Description', { t: 'textarea', rows: 3 }), ...TR('service_title', 'Title'), ...TR('description', 'Description', { t: 'textarea', rows: 3 }), S('package_price', 'Package price (e.g. From 15,000 ETB)'), S('features', 'Included in the package (one item per line)', { t: 'textarea', rows: 4 }), S('delivery_time', 'Delivery time (e.g. 2-4 weeks)'), S('technologies', 'Technologies (comma separated)'), S('icon', 'Icon (optional)'),
     S('display_order', 'Display order', { t: 'number' }), S('status', 'Status', { t: 'select', opts: STATUS_AI })] },
   posts: { label: 'Blog', one: 'article', cols: ['title', 'published_date', 'status'], status: STATUS_DP, fields: [
     S('title', 'Title', { req: 1 }), S('summary', 'Short summary (shown on the card)', { t: 'textarea', rows: 2 }), S('content', 'Article text (blank line = new paragraph)', { t: 'textarea', rows: 12, req: 1 }),
     S('tags', 'Tags (comma separated)'), S('published_date', 'Date', { t: 'date' }), S('status', 'Status', { t: 'select', opts: STATUS_DP })] },
   testimonials: { label: 'Testimonials', one: 'testimonial', cols: ['author_name', 'author_role', 'display_order', 'status'], status: STATUS_AI, fields: [
-    S('author_name', 'Name', { req: 1 }), S('author_role', 'Role / company'), S('quote', 'Testimonial', { t: 'textarea', rows: 4, req: 1 }),
+    S('author_name', 'Name', { req: 1 }), S('author_role', 'Role / company'), S('quote', 'Testimonial', { t: 'textarea', rows: 4, req: 1 }), ...TR('quote', 'Testimonial', { t: 'textarea', rows: 4 }),
+    S('photo', 'Photo of the person (optional, auto-resized, round)', { t: 'file', accept: 'image/jpeg,image/png,image/webp' }),
+    S('source_url', 'Link to the original feedback (optional: LinkedIn post, Telegram, website, letter PDF)', { t: 'url' }), S('source_label', 'Link text (optional, e.g. View on LinkedIn)'),
     S('display_order', 'Display order', { t: 'number' }), S('status', 'Status', { t: 'select', opts: STATUS_AI })] },
   'social-links': { label: 'Social Links', one: 'link', cols: ['platform_name', 'profile_url', 'status'], status: STATUS_AI, fields: [
     S('platform_name', 'Platform', { req: 1 }), S('profile_url', 'Profile URL', { t: 'url', req: 1 }), S('icon', 'Icon (optional)'), S('display_order', 'Display order', { t: 'number' }), S('status', 'Status', { t: 'select', opts: STATUS_AI })] },
@@ -313,8 +315,26 @@ async function dashboardView() {
   render(h('h2', { text: 'Overview' }), h('div', { class: 'stats' },
     stat(d.total_projects, 'Projects', d.published_projects + ' published'), stat(d.total_skills, 'Skills'), stat(d.total_certificates, 'Certificates'),
     stat(d.total_education, 'Education records'), stat(d.total_experience, 'Experience records'), stat(d.total_messages, 'Messages', d.unread_messages + ' unread'), stat(cvN, 'CV downloads')),
+    await statsBox(),
     h('div', { class: 'box' }, h('h3', { text: 'Recent messages' }), d.recent_messages.length ? d.recent_messages.map((m) =>
       h('p', {}, h('a', { href: '#/messages' }, (m.is_read ? '' : '● ') + m.subject), h('span', { class: 'muted', text: ' — ' + m.sender_name + ', ' + m.created_at }))) : h('p', { class: 'muted', text: 'No messages yet.' })));
+}
+
+// Visitor statistics: total visits, last 14 days, most viewed projects (counters written by stats.js).
+async function statsBox() {
+  const day = (n) => new Date(Date.now() - n * 864e5).toISOString().slice(0, 10);
+  let total = 0, daily = {}, views = [], titles = {};
+  try { const s = await getDoc(doc(db, 'stats', 'site')); total = s.exists() ? s.data().page_views || 0 : 0; } catch {}
+  try { (await getDocs(fs.query(collection(db, 'viewsDaily'), fs.where(fs.documentId(), '>=', day(13))))).docs.forEach((d) => (daily[d.id] = d.data().views || 0)); } catch {}
+  try { (await getDocs(collection(db, 'projects'))).docs.forEach((d) => (titles[d.id] = d.data().title || d.id)); } catch {}
+  try { views = (await getDocs(collection(db, 'projectViews'))).docs.map((d) => ({ id: d.id, n: d.data().views || 0 })).filter((v) => titles[v.id]).sort((a, b) => b.n - a.n).slice(0, 5); } catch {}
+  const days = Array.from({ length: 14 }, (_, i) => day(13 - i)), vals = days.map((d) => daily[d] || 0), max = Math.max(1, ...vals);
+  const week = vals.slice(7).reduce((a, b) => a + b, 0), todayN = vals[13];
+  return h('div', { class: 'box' }, h('h3', { text: 'Visitors' }),
+    h('p', { class: 'muted', text: 'Total visits: ' + total + ' · last 7 days: ' + week + ' · today: ' + todayN + ' (UTC day). One visit = one browser session; your own browser is not counted.' }),
+    h('div', { class: 'bars', role: 'img', 'aria-label': 'Visits per day, last 14 days' }, vals.map((v, i) => h('div', { title: days[i] + ': ' + v, style: 'height:' + Math.max(3, Math.round(v / max * 100)) + '%' }))),
+    h('h3', { text: 'Most viewed projects' }),
+    views.length ? h('ol', { class: 'topn' }, views.map((v) => h('li', {}, titles[v.id] + ' — ', h('b', { text: v.n })))) : h('p', { class: 'muted', text: 'No project views yet.' }));
 }
 
 async function messagesView() {
@@ -398,7 +418,7 @@ async function route() {
 window.addEventListener('hashchange', route);
 
 function showLogin(msg = '') { $('#app').hidden = true; $('#login').hidden = false; $('#loginMsg').textContent = msg; }
-async function showApp() { $('#login').hidden = true; $('#app').hidden = false; await route(); }
+async function showApp() { try { localStorage.setItem('noStats', '1'); } catch {} $('#login').hidden = true; $('#app').hidden = false; await route(); }
 $('#loginForm').onsubmit = async (e) => {
   e.preventDefault();
   const f = e.target, btn = f.querySelector('button'); btn.disabled = true; $('#loginMsg').textContent = '';

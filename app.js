@@ -3,6 +3,7 @@
 import { db, fs } from './fb.js';
 import * as cfg from './firebase-config.js';
 import { tx } from './i18n.js';
+import { countVisit } from './stats.js';
 const { collection, getDocs, getDoc, doc, query, where, addDoc, serverTimestamp, setDoc, increment } = fs;
 // Visitor statistics (Google Analytics via Firebase). View them in Firebase console > Analytics.
 if (!new URLSearchParams(location.search).has('demo') && !['localhost', '127.0.0.1'].includes(location.hostname)) {
@@ -86,7 +87,11 @@ const safeGet = (p, q) => get(p, q).catch(() => null);
 
 // ---- theme & nav ----
 const root = document.documentElement;
-$('#themeBtn').onclick = () => { const t = root.dataset.theme === 'dark' ? 'light' : 'dark'; root.dataset.theme = t; try { localStorage.setItem('theme', t); } catch {} };
+// Theme: saved choice > system setting > dark. Also keeps the phone's browser bar colour in sync.
+const applyTheme = (t, save) => { root.dataset.theme = t; const m = document.querySelector('meta[name=theme-color]'); if (m) m.content = t === 'light' ? '#f5f7fc' : '#0d1321'; $('#themeBtn').setAttribute('aria-pressed', t === 'dark'); if (save) { try { localStorage.setItem('theme', t); } catch {} } };
+applyTheme(root.dataset.theme === 'light' ? 'light' : 'dark', false);
+$('#themeBtn').onclick = () => applyTheme(root.dataset.theme === 'dark' ? 'light' : 'dark', true);
+try { matchMedia('(prefers-color-scheme: light)').addEventListener('change', (e) => { if (!localStorage.getItem('theme')) applyTheme(e.matches ? 'light' : 'dark', false); }); } catch {}
 $('#menuBtn').onclick = (e) => { const o = $('#links').classList.toggle('open'); e.currentTarget.setAttribute('aria-expanded', o); };
 $('#links').addEventListener('click', () => { $('#links').classList.remove('open'); $('#menuBtn').setAttribute('aria-expanded', 'false'); });
 $('#year').textContent = new Date().getFullYear();
@@ -216,7 +221,7 @@ function renderSkills(list) {
 function projectCard(p) {
   const thumb = h('div', { class: 'thumb' });
   if (p.thumbnail_url) thumb.style.backgroundImage = `url("${encodeURI(p.thumbnail_url)}")`;
-  return h('button', { class: 'card', type: 'button', onclick: () => openProject(p.id), 'aria-label': 'View details: ' + loc(p, 'title') },
+  return h('a', { class: 'card', href: 'project.html?id=' + encodeURIComponent(p.id), 'aria-label': 'View details: ' + loc(p, 'title') },
     thumb, p.featured && h('span', { class: 'badge-feat', text: '★ ' + tx('d_featured') }), p.category_name && h('span', { class: 'muted', text: p.category_name }), h('h3', { text: loc(p, 'title') }),
     loc(p, 'short_description') && h('p', { class: 'muted', text: loc(p, 'short_description') }),
     h('div', { class: 'chips' }, (p.technologies || []).map((t) => h('span', { class: 'chip', text: t }))));
@@ -301,9 +306,13 @@ function renderRest(edu, certs, exp, svc, soc) {
     h('h3', { text: loc(x, 'job_title') }), h('p', { text: loc(x, 'organization_name') + ' · ' + (x.employment_type ? tx('e_' + x.employment_type, String(x.employment_type).replace(/_/g, ' ')) : '') }),
     h('p', { class: 'muted when', text: range(x.start_date, x.end_date, x.is_current) }),
     loc(x, 'responsibilities') && h('p', { text: loc(x, 'responsibilities') }), loc(x, 'achievements') && h('p', { class: 'muted', text: loc(x, 'achievements') })));
-  listSection($('#svcBox'), svc, 'No services listed yet.', (s) => h('div', { class: 'card' },
-    h('h3', { text: loc(s, 'service_title') }), loc(s, 'description') && h('p', { class: 'muted', text: loc(s, 'description') }),
-    h('div', { class: 'chips' }, (s.technologies || []).map((t) => h('span', { class: 'chip', text: t })))));
+  listSection($('#svcBox'), svc, 'No services listed yet.', (s) => h('div', { class: 'card pkg' },
+    h('h3', { text: loc(s, 'service_title') }), s.package_price && h('p', { class: 'pkg-price', text: s.package_price }),
+    loc(s, 'description') && h('p', { class: 'muted', text: loc(s, 'description') }),
+    str(s.features).trim() && h('ul', { class: 'pkg-feat' }, str(s.features).split('\n').map((x) => x.trim()).filter(Boolean).map((x) => h('li', { text: x }))),
+    s.delivery_time && h('p', { class: 'muted', text: tx('q_deliv') + ': ' + s.delivery_time }),
+    h('div', { class: 'chips' }, (s.technologies || []).map((t) => h('span', { class: 'chip', text: t }))),
+    h('button', { class: 'btn primary', type: 'button', onclick: () => openQuote(loc(s, 'service_title')) }, tx('q_btn'))));
   const chat = (soc || []).find((s) => /telegram|whatsapp/i.test(s.platform_name) && safe(s.profile_url));
   if (chat) { chatUrl = safe(chat.profile_url); applyHire(); const f = $('#fab'); f.href = safe(chat.profile_url); f.target = '_blank'; f.rel = 'noopener noreferrer'; f.textContent = 'Chat on ' + chat.platform_name; }
   $('#fSocial').replaceChildren(...(soc || []).map((s) => link(s.platform_name, s.profile_url)).filter(Boolean));
@@ -344,11 +353,19 @@ function openPost(id) {
   $('#dShare').replaceChildren(h('button', { class: 'btn ghost', type: 'button', onclick: async (e) => { const u = location.href; try { if (navigator.share) await navigator.share({ title: p.title, url: u }); else { await navigator.clipboard.writeText(u); e.target.textContent = 'Link copied ✓'; } } catch {} } }, 'Share this article'));
 }
 
+let testiList = null;
+document.addEventListener('langchange', () => { if (testiList) renderTestimonials(testiList); });
 function renderTestimonials(list) {
   const box = $('#testiBox');
   if (!list || !list.length) return box.closest('section').remove(), document.querySelector('a[href="#testimonials"]')?.remove();
-  box.replaceChildren(...list.map((t) => h('figure', { class: 'card quote' }, h('blockquote', { text: '“' + t.quote + '”' }),
-    h('figcaption', {}, h('b', { text: t.author_name }), t.author_role && h('span', { class: 'muted', text: ' · ' + t.author_role })))));
+  testiList = list;
+  box.replaceChildren(...list.map((t) => {
+    const av = h('div', { class: 'q-av', 'aria-hidden': 'true' });
+    if (t.photo_url) av.style.backgroundImage = `url("${encodeURI(t.photo_url)}")`; else av.textContent = str(t.author_name).split(/\s+/).map((w) => w[0]).slice(0, 2).join('').toUpperCase();
+    return h('figure', { class: 'card quote' }, h('blockquote', { text: '“' + (loc(t, 'quote') || t.quote) + '”' }),
+      h('figcaption', { class: 'q-cap' }, av, h('div', {}, h('b', { text: t.author_name }), t.author_role && h('div', { class: 'muted', text: t.author_role }),
+        link((t.source_label || '').trim() || tx('t_view'), t.source_url, 'q-link'))));
+  }));
 }
 
 const topBtn = $('#toTop');
@@ -369,6 +386,15 @@ function throttled(d) {
   if (log.some((x) => x.s === sig(d))) return 'This message was already sent. Thank you!';
   return '';
 }
+// Shared by the contact form and the quote form: saves the message (shown in Admin > Messages) and sends the optional email / Telegram alerts.
+async function deliver(data) {
+    const wait = throttled(data); if (wait) throw new Error(wait);
+    try { await addDoc(collection(db, 'messages'), { name: data.name.trim(), email: data.email.trim(), subject: data.subject.trim(), message: data.message.trim(), is_read: false, created_at: serverTimestamp() }); }
+    catch { throw new Error('Could not send your message. Please try again later.'); }
+    if (cfg.notifyEmail) fetch('https://formsubmit.co/ajax/' + encodeURIComponent(cfg.notifyEmail), { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify({ _subject: 'New portfolio message: ' + data.subject.trim(), name: data.name.trim(), email: data.email.trim(), message: data.message.trim() }) }).catch(() => {});
+    if (cfg.telegramUrl) fetch(cfg.telegramUrl, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: data.name.trim(), email: data.email.trim(), subject: data.subject.trim(), message: data.message.trim() }), keepalive: true }).catch(() => {});
+    writeLog([...readLog(), { t: Date.now(), s: sig(data) }]);
+}
 form.addEventListener('submit', async (e) => {
   e.preventDefault();
   const msg = $('#formMsg'); msg.className = ''; msg.textContent = '';
@@ -386,18 +412,43 @@ form.addEventListener('submit', async (e) => {
     if (DEMO) throw new Error('Demo mode: messages are not sent.');
     // Bots: filled the hidden field or submitted instantly. Pretend it worked so they do not retry, but send nothing.
     if (data.website || Date.now() - formOpened < 3000) { form.reset(); msg.className = 'ok'; msg.textContent = 'Message sent. Thank you!'; return; }
-    const wait = throttled(data); if (wait) throw new Error(wait);
-    try { await addDoc(collection(db, 'messages'), { name: data.name.trim(), email: data.email.trim(), subject: data.subject.trim(), message: data.message.trim(), is_read: false, created_at: serverTimestamp() }); }
-    catch { throw new Error('Could not send your message. Please try again later.'); }
-    if (cfg.notifyEmail) fetch('https://formsubmit.co/ajax/' + encodeURIComponent(cfg.notifyEmail), { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify({ _subject: 'New portfolio message: ' + data.subject.trim(), name: data.name.trim(), email: data.email.trim(), message: data.message.trim() }) }).catch(() => {});
-    writeLog([...readLog(), { t: Date.now(), s: sig(data) }]);
+    await deliver(data);
     form.reset(); msg.className = 'ok'; msg.textContent = 'Message sent. Thank you!';
   } catch (err) { msg.className = 'bad'; msg.textContent = err.message; }
   finally { btn.disabled = false; btn.textContent = 'Send Message'; }
 });
 
+// ---- quote request (opened from a service card) ----
+const qdlg = $('#qdlg'), qform = $('#qform'); let qOpened = 0;
+function openQuote(service) {
+  qform.reset(); qform.dataset.service = service; $('#qService').textContent = tx('q_service') + ': ' + service; $('#qMsg').textContent = ''; $('#qMsg').className = '';
+  qform.querySelectorAll('.err').forEach((x) => (x.textContent = '')); qOpened = Date.now(); qdlg.showModal();
+}
+$('#qClose').onclick = () => qdlg.close();
+qdlg.addEventListener('click', (e) => { if (e.target === qdlg) qdlg.close(); });
+qform.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const m = $('#qMsg'), d = Object.fromEntries(new FormData(qform)), service = qform.dataset.service || '';
+  m.className = ''; m.textContent = ''; const er = {};
+  if ((d.name || '').trim().length < 2) er.name = tx('q_e_name', 'Please enter your name.');
+  if (!/^\S+@\S+\.\S+$/.test(d.email || '')) er.email = tx('q_e_email', 'Enter a valid email address.');
+  if (!d.business) er.business = tx('q_e_biz', 'Please choose a business type.');
+  qform.querySelectorAll('.err').forEach((x) => (x.textContent = er[x.dataset.for] || ''));
+  if (Object.keys(er).length) return;
+  const btn = $('#qSend'); btn.disabled = true;
+  try {
+    if (DEMO) throw new Error('Demo mode: requests are not sent.');
+    if (d.website || Date.now() - qOpened < 3000) { m.className = 'ok'; m.textContent = tx('q_sent'); return; }
+    const lines = ['Service: ' + service, 'Business type: ' + d.business, 'Budget: ' + (d.budget || '').trim().slice(0, 100), 'Deadline: ' + (d.deadline || ''), '', (d.details || '').trim().slice(0, 1500)];
+    await deliver({ name: d.name.trim(), email: d.email.trim(), subject: ('Quote request: ' + service).slice(0, 150), message: lines.join('\n').trim() });
+    m.className = 'ok'; m.textContent = tx('q_sent'); setTimeout(() => { if (qdlg.open) qdlg.close(); }, 2200);
+  } catch (err) { m.className = 'bad'; m.textContent = err.message; }
+  finally { btn.disabled = false; }
+});
+
 // ---- init ----
 (async function init() {
+  countVisit();
   const [profile, settings, skills, cats, edu, certs, exp, svc, soc, testi, posts] = await Promise.all(
     ['/profile', '/settings', '/skills', '/project-categories', '/education', '/certificates', '/experience', '/services', '/social-links', '/testimonials', '/posts'].map((p) => safeGet(p)));
   renderProfile(profile); renderSettings(settings, profile); renderSkills(skills);
@@ -405,7 +456,7 @@ form.addEventListener('submit', async (e) => {
   renderRest(edu, certs, exp, svc, soc); renderTestimonials(testi); renderBlog(posts);
   await loadProjects();
   renderStats({ projects: projectCache ? projectCache.length : 0, skills: (skills || []).length, certs: ((certs && certs.data) || certs || []).length, exp: (exp || []).length });
-  const openFromHash = () => { const m = location.hash.match(/^#project-(.+)$/), n = location.hash.match(/^#post-(.+)$/); if (m) openProject(decodeURIComponent(m[1])); else if (n) openPost(decodeURIComponent(n[1])); };
+  const openFromHash = () => { const m = location.hash.match(/^#project-(.+)$/), n = location.hash.match(/^#post-(.+)$/); if (m) location.replace('project.html?id=' + encodeURIComponent(decodeURIComponent(m[1]))); else if (n) openPost(decodeURIComponent(n[1])); };
   openFromHash(); window.addEventListener('hashchange', openFromHash);
   if ('IntersectionObserver' in window) {
     const io = new IntersectionObserver((en) => en.forEach((x) => { if (x.isIntersecting) { x.target.classList.add('in'); io.unobserve(x.target); } }), { threshold: 0.08 });

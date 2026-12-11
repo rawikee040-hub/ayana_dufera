@@ -12,3 +12,7 @@ export const firebaseConfig = {
 // Optional: your email address to get an alert for every new contact message (leave '' to turn off).
 // The first time, FormSubmit sends you ONE confirmation email: open it and click Activate.
 export const notifyEmail = '';
+
+// Optional: Telegram alert for every new contact message (leave '' to turn off).
+// Paste your Cloudflare Worker URL here (see telegram-worker.js and README section F). Never put the bot token in this file.
+export const telegramUrl = '';

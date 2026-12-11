@@ -1,7 +1,7 @@
 :root{--bg:#0b1220;--bg2:#101a30;--card:#15203a;--line:#24324f;--text:#e8edf7;--muted:#9aa8c3;--accent:#4f8cff;--accent2:#8b5cf6;--r:14px;color-scheme:dark}
 [data-theme=light]{--bg:#f5f7fc;--bg2:#fff;--card:#fff;--line:#dbe3f1;--text:#14203a;--muted:#5a6a88;--accent:#2f6df0;--accent2:#7c4dff;color-scheme:light}
 *{box-sizing:border-box}html{scroll-behavior:smooth;scroll-padding-top:72px}
-body{margin:0;background:var(--bg);color:var(--text);font:16px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans Ethiopic",sans-serif}
 a{color:var(--accent)}h1,h2,h3{line-height:1.2;margin:0 0 .5em}h1{font-size:clamp(2rem,5vw,3.4rem)}h2{font-size:1.8rem;margin-bottom:1.2rem}
 h2::after{content:"";display:block;width:48px;height:4px;border-radius:4px;margin-top:8px;background:linear-gradient(90deg,var(--accent),var(--accent2))}
 .wrap{max-width:1100px;margin:0 auto;padding:0 20px}section.wrap{padding-top:72px;padding-bottom:8px}
@@ -135,3 +135,24 @@ body{overflow-x:clip}
 @media(prefers-reduced-motion:reduce){.caret{animation:none}}
 
 #links a[aria-current]{color:var(--accent);border-bottom:2px solid var(--accent)}
+
+/* project cards are links to project.html */
+a.card{color:inherit;text-decoration:none}
+
+/* Ethiopic script (Amharic): Noto Sans Ethiopic everywhere on the page when Amharic is selected, taller lines, no letter-spacing */
+html[lang=am] body,html[lang=am] button,html[lang=am] input,html[lang=am] select,html[lang=am] textarea{font-family:"Noto Sans Ethiopic",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+html[lang=am] body{line-height:1.8}
+html[lang=am] h1,html[lang=am] h2,html[lang=am] h3{line-height:1.4}
+html[lang=am] .eyebrow,html[lang=am] .timeline .when.muted{letter-spacing:0}
+:lang(am){word-break:normal;overflow-wrap:anywhere}
+
+/* services packages + quote dialog */
+.pkg-price{font-weight:700;font-size:1.15rem;color:var(--accent)}
+.pkg-feat{list-style:none;margin:0;padding:0;display:grid;gap:4px}.pkg-feat li::before{content:"\2713";color:var(--accent);font-weight:700;margin-right:8px}
+.pkg .btn{margin-top:auto;align-self:flex-start}
+#qform{margin-top:10px}#qMsg{margin:6px 0 0;font-weight:600}
+
+/* testimonials with photo + link */
+.q-cap{display:flex;align-items:center;gap:12px;margin-top:12px}
+.q-av{flex:none;width:48px;height:48px;border-radius:50%;display:grid;place-items:center;font-weight:700;color:#fff;background:linear-gradient(135deg,var(--accent),var(--accent2)) center/cover;border:2px solid var(--line)}
+.q-cap .muted{font-size:.88rem}.q-link{display:inline-block;margin-top:2px;font-size:.88rem;font-weight:600;color:var(--accent);text-decoration:none}.q-link:hover{text-decoration:underline}

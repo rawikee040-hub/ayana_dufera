@@ -19,11 +19,22 @@ service cloud.firestore {
     match /services/{id}     { allow read: if visible() || isAdmin(); allow write: if isAdmin(); }
     match /socialLinks/{id}  { allow read: if visible() || isAdmin(); allow write: if isAdmin(); }
 
-    // CV download counter: anyone may add exactly +1; only the admin can read it.
+    // Anonymous counters: anyone may add exactly +1 to ONE number field; only the admin can read, reset or delete.
+    function plusOne(f) {
+      return request.resource.data.keys().hasOnly([f]) && request.resource.data[f] is int
+        && (resource == null ? request.resource.data[f] == 1 : request.resource.data[f] == resource.data[f] + 1);
+    }
     match /stats/{id} {
       allow read: if isAdmin();
-      allow write: if isAdmin() || (request.resource.data.keys().hasOnly(['cv_downloads']) && request.resource.data.cv_downloads is int
-        && (resource == null ? request.resource.data.cv_downloads == 1 : request.resource.data.cv_downloads == resource.data.cv_downloads + 1));
+      allow write: if isAdmin() || (id == 'cv' && plusOne('cv_downloads')) || (id == 'site' && plusOne('page_views'));
+    }
+    match /viewsDaily/{day} {
+      allow read: if isAdmin();
+      allow write: if isAdmin() || (day.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}') && plusOne('views'));
+    }
+    match /projectViews/{pid} {
+      allow read: if isAdmin();
+      allow write: if isAdmin() || (exists(/databases/$(database)/documents/projects/$(pid)) && plusOne('views'));
     }
 
     // Visitors may only CREATE a well-formed message. Only the admin can read, change or delete.

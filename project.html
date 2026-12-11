@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Project | Portfolio</title>
+<meta name="theme-color" content="#0d1321">
+<meta name="description" content="Project details: the problem it solves, tools used, screenshots, live demo and source code.">
+<meta property="og:type" content="article">
+<meta property="og:title" content="Project | Portfolio">
+<meta property="og:description" content="Project details: the problem it solves, tools used, screenshots, live demo and source code.">
+<meta property="og:image" content="https://rawikee040-hub.github.io/ayana_dufera/og-image.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<script>try{var t=localStorage.getItem('theme');if(!t&&matchMedia('(prefers-color-scheme: light)').matches)t='light';if(t){document.documentElement.dataset.theme=t;var m=document.querySelector('meta[name=theme-color]');if(m)m.content=t==='light'?'#f5f7fc':'#0d1321'}}catch(e){}</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Ethiopic:wght@400;600;700&amp;display=swap">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="project.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="nav"><div class="wrap bar">
+  <a class="brand" href="./" id="brand">Portfolio</a>
+  <select id="langSel" class="lang" aria-label="Language"><option value="en">English</option><option value="om">Afaan Oromoo</option><option value="am">አማርኛ</option></select>
+  <button id="themeBtn" class="icon-btn" type="button" aria-label="Switch light/dark theme">&#9680;</button>
+</div></header>
+
+<main id="main" class="wrap pj">
+  <p><a class="back" id="back" href="./#projects">&larr; All projects</a></p>
+  <article id="page"><p class="muted" id="loading">Loading…</p></article>
+</main>
+
+<footer><div class="wrap"><p class="muted copy" style="margin:0">&copy; <span id="year"></span> <span id="fCopy"></span> <a href="./#projects" id="back2">&larr; All projects</a></p></div></footer>
+
+<dialog id="lb" class="lb" aria-label="Image viewer"><button class="lb-x" type="button" aria-label="Close">&times;</button><button class="lb-p" type="button" aria-label="Previous image">&lsaquo;</button><img alt=""><button class="lb-n" type="button" aria-label="Next image">&rsaquo;</button><span class="lb-c"></span></dialog>
+<script type="module" src="project.js"></script>
+</body>
+</html>
