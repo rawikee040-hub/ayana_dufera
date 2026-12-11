@@ -103,3 +103,8 @@ body{overflow-x:clip}
 .hero.has-cover:not(.fb) .eyebrow{color:var(--heb,var(--accent))}
 .hero.has-cover:not(.fb) .btn.ghost{color:var(--hfg,var(--text));border-color:var(--hfg,var(--line));text-shadow:none}
 .hero.has-cover:not(.fb) .btn{text-shadow:none}
+/* readable text panel over the cover photo: tinted glass + matching text color */
+.hero.has-cover:not(.fb){--hfg:#fff;--hfg2:rgba(255,255,255,.95);--heb:#cfe0ff;--hsh:rgba(0,0,0,.6);--panel:rgba(8,12,28,.58)}
+.hero.td:not(.fb){--panel:rgba(255,255,255,.66)}
+.hero.has-cover:not(.fb) .cover~div:not(.avatar){background:var(--panel);-webkit-backdrop-filter:blur(7px);backdrop-filter:blur(7px);border-radius:20px;padding:20px 18px;border:1px solid rgba(255,255,255,.18)}
+.hero.has-cover:not(.fb) .cover~div:not(.avatar) .eyebrow{font-weight:700}
