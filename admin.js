@@ -19,7 +19,7 @@ function h(tag, attrs = {}, ...kids) {
 function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('show'), 2800); }
 
 // ---- Firestore-backed data layer (same call shapes the dashboard UI uses) ----
-const COL = { skills: 'skills', projects: 'projects', 'project-categories': 'categories', education: 'education', certificates: 'certificates', experience: 'experience', services: 'services', 'social-links': 'socialLinks' };
+const COL = { skills: 'skills', projects: 'projects', 'project-categories': 'categories', education: 'education', certificates: 'certificates', experience: 'experience', services: 'services', 'social-links': 'socialLinks', testimonials: 'testimonials' };
 const out = (data, meta) => ({ success: true, data, meta });
 const fail = (msg, errors = {}) => Object.assign(new Error(msg), { errors });
 const iso = (v) => (v && v.toDate ? v.toDate().toLocaleString() : v);
@@ -163,6 +163,9 @@ const RES = {
     S('responsibilities', 'Responsibilities', { t: 'textarea', rows: 3 }), S('achievements', 'Achievements', { t: 'textarea', rows: 3 }), S('status', 'Status', { t: 'select', opts: STATUS_DP })] },
   services: { label: 'Services', one: 'service', cols: ['service_title', 'display_order', 'status'], status: STATUS_AI, fields: [
     S('service_title', 'Title', { req: 1 }), S('description', 'Description', { t: 'textarea', rows: 3 }), S('technologies', 'Technologies (comma separated)'), S('icon', 'Icon (optional)'),
+    S('display_order', 'Display order', { t: 'number' }), S('status', 'Status', { t: 'select', opts: STATUS_AI })] },
+  testimonials: { label: 'Testimonials', one: 'testimonial', cols: ['author_name', 'author_role', 'display_order', 'status'], status: STATUS_AI, fields: [
+    S('author_name', 'Name', { req: 1 }), S('author_role', 'Role / company'), S('quote', 'Testimonial', { t: 'textarea', rows: 4, req: 1 }),
     S('display_order', 'Display order', { t: 'number' }), S('status', 'Status', { t: 'select', opts: STATUS_AI })] },
   'social-links': { label: 'Social Links', one: 'link', cols: ['platform_name', 'profile_url', 'status'], status: STATUS_AI, fields: [
     S('platform_name', 'Platform', { req: 1 }), S('profile_url', 'Profile URL', { t: 'url', req: 1 }), S('icon', 'Icon (optional)'), S('display_order', 'Display order', { t: 'number' }), S('status', 'Status', { t: 'select', opts: STATUS_AI })] },
@@ -340,11 +343,19 @@ function accountView() {
 
 // ---- routing & auth ----
 const PAGES = [['dashboard', 'Overview'], ['profile', 'Profile'], ['skills', 'Skills'], ['projects', 'Projects'], ['project-categories', 'Categories'], ['education', 'Education'],
-  ['certificates', 'Certificates'], ['experience', 'Experience'], ['services', 'Services'], ['social-links', 'Social Links'], ['messages', 'Messages'], ['settings', 'Settings'], ['account', 'Account']];
+  ['certificates', 'Certificates'], ['experience', 'Experience'], ['services', 'Services'], ['testimonials', 'Testimonials'], ['social-links', 'Social Links'], ['messages', 'Messages'], ['settings', 'Settings'], ['account', 'Account']];
 $('#nav').replaceChildren(...PAGES.map(([k, t]) => h('a', { href: '#/' + k, 'data-k': k, text: t })));
 
+async function unreadBadge() {
+  try {
+    const n = (await all('messages')).filter((x) => !x.is_read).length, a = document.querySelector('#nav a[data-k="messages"]');
+    if (a) a.textContent = 'Messages' + (n ? ' (' + n + ' new)' : '');
+    document.title = (n ? '(' + n + ') ' : '') + 'Admin';
+  } catch {}
+}
 async function route() {
   const key = location.hash.replace('#/', '') || 'dashboard';
+  unreadBadge();
   document.querySelectorAll('#nav a').forEach((a) => a.classList.toggle('on', a.dataset.k === key));
   try {
     if (key === 'dashboard') await dashboardView();

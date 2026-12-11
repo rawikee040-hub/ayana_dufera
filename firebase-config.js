@@ -8,3 +8,7 @@ export const firebaseConfig = {
   messagingSenderId: '307998547963',
   appId: '1:307998547963:web:f4ceb4288ec1bdcdd7b55e',
 };
+
+// Optional: your email address to get an alert for every new contact message (leave '' to turn off).
+// The first time, FormSubmit sends you ONE confirmation email: open it and click Activate.
+export const notifyEmail = '';

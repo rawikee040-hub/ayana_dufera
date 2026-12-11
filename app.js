@@ -1,6 +1,8 @@
 'use strict';
 // API base: same-origin by default. Override by defining window.PORTFOLIO_API before this script.
 import { db, fs } from './fb.js';
+import * as cfg from './firebase-config.js';
+import './i18n.js';
 const { collection, getDocs, getDoc, doc, query, where, addDoc, serverTimestamp } = fs;
 const DEMO = new URLSearchParams(location.search).has('demo');   // ?demo=1 previews the layout with sample data
 const $ = (s) => document.querySelector(s);
@@ -35,10 +37,11 @@ const demo = {
   '/experience': [{ organization_name: 'Sample Organization', job_title: 'Web Developer', employment_type: 'internship', start_date: '2025-01-01', is_current: true, responsibilities: 'Built and maintained web features.' }],
   '/services': [{ service_title: 'Website Development', description: 'Responsive, fast websites.', technologies: ['HTML', 'CSS', 'JS'] }, { service_title: 'Database Design', description: 'Clean relational schemas.', technologies: ['MySQL'] }],
   '/social-links': [{ platform_name: 'GitHub', profile_url: 'https://github.com/' }],
+  '/testimonials': [{ author_name: 'Sample Client', author_role: 'Project Manager', quote: 'Great work, delivered on time and easy to work with.' }],
 };
 
 const PUB = { '/skills': ['skills', 'active'], '/education': ['education', 'published'], '/certificates': ['certificates', 'published'], '/experience': ['experience', 'published'],
-  '/services': ['services', 'active'], '/social-links': ['socialLinks', 'active'], '/project-categories': ['categories', null] };
+  '/testimonials': ['testimonials', 'active'], '/services': ['services', 'active'], '/social-links': ['socialLinks', 'active'], '/project-categories': ['categories', null] };
 const rows = async (c, status) => (await getDocs(status ? query(collection(db, c), where('status', '==', status)) : collection(db, c))).docs.map((d) => ({ id: d.id, ...d.data() }));
 const str = (v) => String(v || '');
 let projectCache = null;
@@ -53,7 +56,7 @@ async function get(path, params = {}) {
     projectCache ||= await rows('projects', 'published');
     if (path !== '/projects') return projectCache.find((p) => p.id === path.split('/')[2]);
     const q = str(params.q).toLowerCase();
-    return projectCache.filter((p) => (!params.category || p.category_id === params.category) && (!q || str(p.title).toLowerCase().includes(q)))
+    return projectCache.filter((p) => (!params.category || p.category_id === params.category) && (!q || [p.title, p.category_name, (p.technologies || []).join(' ')].join(' ').toLowerCase().includes(q)))
       .sort((a, b) => (b.featured | 0) - (a.featured | 0) || str(b.completion_date).localeCompare(str(a.completion_date)));
   }
   const [c, s] = PUB[path]; const r = await rows(c, s);
@@ -81,6 +84,7 @@ function renderProfile(p) {
   $('#hTitle').textContent = p.professional_title || '';
   $('#hTag').textContent = p.tagline || '';
   document.title = p.full_name + (p.professional_title ? ' | ' + p.professional_title : '');
+  try { const ld = document.createElement('script'); ld.type = 'application/ld+json'; ld.textContent = JSON.stringify({ '@context': 'https://schema.org', '@type': 'Person', name: p.full_name, jobTitle: p.professional_title || undefined, description: p.tagline || undefined, url: location.origin + location.pathname, sameAs: [p.github_url, p.linkedin_url].filter((u) => safe(u)) }); document.head.append(ld); } catch {}
   const av = $('#avatar');
   if (p.profile_image_url) av.style.backgroundImage = `url("${encodeURI(p.profile_image_url)}")`; else av.textContent = p.full_name.split(/\s+/).map((w) => w[0]).slice(0, 2).join('').toUpperCase();
   if (p.cv_available) { const b = $('#cvBtn'); b.href = p.cv_url; b.hidden = false; }
@@ -119,7 +123,7 @@ function renderSkills(list) {
     items.map((s) => h('div', { class: 'skill-row' },
       h('span', {}, h('b', { text: s.skill_name }), h('span', { class: 'muted', text: s.proficiency_level + '%' })),
       h('div', { class: 'bar-track', role: 'progressbar', 'aria-label': s.skill_name, 'aria-valuenow': s.proficiency_level, 'aria-valuemin': 0, 'aria-valuemax': 100 },
-        h('div', { class: 'bar-fill', style: `width:${Math.min(100, +s.proficiency_level || 0)}%` }))))))) ;
+        h('div', { class: 'bar-fill', style: `--w:${Math.min(100, +s.proficiency_level || 0)}%` }))))))) ;
 }
 
 function projectCard(p) {
@@ -144,13 +148,18 @@ $('#cat').addEventListener('change', loadProjects);
 
 const dlg = $('#dlg');
 $('#dClose').onclick = () => dlg.close();
+dlg.addEventListener('close', () => { if (location.hash.startsWith('#project-')) history.replaceState(null, '', location.pathname + location.search + '#projects'); });
 dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); });
 async function openProject(id) {
   const body = $('#dBody');
   body.replaceChildren(h('p', { class: 'muted', text: 'Loading…' }));
-  dlg.showModal();
+  history.replaceState(null, '', '#project-' + id);
+  if (!dlg.open) dlg.showModal();
+  const share = $('#dShare'); share.replaceChildren();
   try {
     const p = await get('/projects/' + id);
+    if (!p) throw new Error('missing');
+    share.replaceChildren(h('button', { class: 'btn ghost', type: 'button', onclick: async (e) => { const u = location.href; try { if (navigator.share) await navigator.share({ title: p.title, url: u }); else { await navigator.clipboard.writeText(u); e.target.textContent = 'Link copied ✓'; } } catch {} } }, 'Share this project'));
     const sec = (t, v) => v ? [h('h4', { text: t }), h('p', { text: v })] : [];
     body.replaceChildren(
       p.category_name && h('span', { class: 'muted', text: p.category_name }),
@@ -168,7 +177,7 @@ const listSection = (box, items, msg, build) => items && items.length ? box.repl
 function renderRest(edu, certs, exp, svc, soc) {
   listSection($('#eduBox'), edu, 'No education records yet.', (e) => h('div', { class: 'card' },
     h('h3', { text: e.degree }), h('p', { text: e.institution_name + (e.department ? ' · ' + e.department : '') }),
-    h('p', { class: 'muted', text: [range(e.start_date, e.end_date, e.academic_status === 'in_progress'), e.academic_status === 'in_progress' ? 'In progress' : ''].filter(Boolean).join(' · ') }),
+    h('p', { class: 'muted when', text: [range(e.start_date, e.end_date, e.academic_status === 'in_progress'), e.academic_status === 'in_progress' ? 'In progress' : ''].filter(Boolean).join(' · ') }),
     e.description && h('p', { text: e.description })));
   listSection($('#certBox'), certs && certs.data ? certs.data : certs, 'No certificates published yet.', (c) => h('div', { class: 'card' },
     h('h3', { text: c.certificate_name }), h('p', { text: c.issuing_organization }), c.issue_date && h('p', { class: 'muted', text: fmt(c.issue_date) }),
@@ -176,12 +185,19 @@ function renderRest(edu, certs, exp, svc, soc) {
     h('div', { class: 'cta' }, link('View', c.file_url, 'btn'), link('Verify', c.verification_url, 'btn ghost'))));
   listSection($('#expBox'), exp, 'No experience records yet.', (x) => h('div', { class: 'card' },
     h('h3', { text: x.job_title }), h('p', { text: x.organization_name + ' · ' + String(x.employment_type || '').replace('_', ' ') }),
-    h('p', { class: 'muted', text: range(x.start_date, x.end_date, x.is_current) }),
+    h('p', { class: 'muted when', text: range(x.start_date, x.end_date, x.is_current) }),
     x.responsibilities && h('p', { text: x.responsibilities }), x.achievements && h('p', { class: 'muted', text: x.achievements })));
   listSection($('#svcBox'), svc, 'No services listed yet.', (s) => h('div', { class: 'card' },
     h('h3', { text: s.service_title }), s.description && h('p', { class: 'muted', text: s.description }),
     h('div', { class: 'chips' }, (s.technologies || []).map((t) => h('span', { class: 'chip', text: t })))));
   $('#fSocial').replaceChildren(...(soc || []).map((s) => link(s.platform_name, s.profile_url)).filter(Boolean));
+}
+
+function renderTestimonials(list) {
+  const box = $('#testiBox');
+  if (!list || !list.length) return box.closest('section').remove(), document.querySelector('a[href="#testimonials"]')?.remove();
+  box.replaceChildren(...list.map((t) => h('figure', { class: 'card quote' }, h('blockquote', { text: '“' + t.quote + '”' }),
+    h('figcaption', {}, h('b', { text: t.author_name }), t.author_role && h('span', { class: 'muted', text: ' · ' + t.author_role })))));
 }
 
 // ---- contact form ----
@@ -204,6 +220,7 @@ form.addEventListener('submit', async (e) => {
     if (data.website) { form.reset(); msg.className = 'ok'; msg.textContent = 'Message sent. Thank you!'; return; }
     try { await addDoc(collection(db, 'messages'), { name: data.name.trim(), email: data.email.trim(), subject: data.subject.trim(), message: data.message.trim(), is_read: false, created_at: serverTimestamp() }); }
     catch { throw new Error('Could not send your message. Please try again later.'); }
+    if (cfg.notifyEmail) fetch('https://formsubmit.co/ajax/' + encodeURIComponent(cfg.notifyEmail), { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify({ _subject: 'New portfolio message: ' + data.subject.trim(), name: data.name.trim(), email: data.email.trim(), message: data.message.trim() }) }).catch(() => {});
     form.reset(); msg.className = 'ok'; msg.textContent = 'Message sent. Thank you!';
   } catch (err) { msg.className = 'bad'; msg.textContent = err.message; }
   finally { btn.disabled = false; btn.textContent = 'Send Message'; }
@@ -211,12 +228,14 @@ form.addEventListener('submit', async (e) => {
 
 // ---- init ----
 (async function init() {
-  const [profile, settings, skills, cats, edu, certs, exp, svc, soc] = await Promise.all(
-    ['/profile', '/settings', '/skills', '/project-categories', '/education', '/certificates', '/experience', '/services', '/social-links'].map((p) => safeGet(p)));
+  const [profile, settings, skills, cats, edu, certs, exp, svc, soc, testi] = await Promise.all(
+    ['/profile', '/settings', '/skills', '/project-categories', '/education', '/certificates', '/experience', '/services', '/social-links', '/testimonials'].map((p) => safeGet(p)));
   renderProfile(profile); renderSettings(settings, profile); renderSkills(skills);
   (cats || []).forEach((c) => $('#cat').append(h('option', { value: c.id, text: c.category_name })));
-  renderRest(edu, certs, exp, svc, soc);
-  loadProjects();
+  renderRest(edu, certs, exp, svc, soc); renderTestimonials(testi);
+  await loadProjects();
+  const openFromHash = () => { const m = location.hash.match(/^#project-(.+)$/); if (m) openProject(decodeURIComponent(m[1])); };
+  openFromHash(); window.addEventListener('hashchange', openFromHash);
   if ('IntersectionObserver' in window) {
     const io = new IntersectionObserver((en) => en.forEach((x) => { if (x.isIntersecting) { x.target.classList.add('in'); io.unobserve(x.target); } }), { threshold: 0.08 });
     document.querySelectorAll('section.wrap').forEach((s) => { s.classList.add('reveal'); io.observe(s); });

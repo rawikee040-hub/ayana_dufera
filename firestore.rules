@@ -14,6 +14,7 @@ service cloud.firestore {
     match /education/{id}    { allow read: if visible() || isAdmin(); allow write: if isAdmin(); }
     match /certificates/{id} { allow read: if visible() || isAdmin(); allow write: if isAdmin(); }
     match /experience/{id}   { allow read: if visible() || isAdmin(); allow write: if isAdmin(); }
+    match /testimonials/{id} { allow read: if visible() || isAdmin(); allow write: if isAdmin(); }
     match /services/{id}     { allow read: if visible() || isAdmin(); allow write: if isAdmin(); }
     match /socialLinks/{id}  { allow read: if visible() || isAdmin(); allow write: if isAdmin(); }
 

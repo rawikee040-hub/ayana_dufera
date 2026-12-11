@@ -5,7 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Developer Portfolio</title>
 <meta name="description" content="Personal developer portfolio: projects, skills, education, certificates and contact.">
+<link rel="canonical" href="https://rawikee040-hub.github.io/ayana_dufera/">
+<meta name="theme-color" content="#0d1321">
 <meta property="og:type" content="website">
+<meta property="og:url" content="https://rawikee040-hub.github.io/ayana_dufera/">
+<meta property="og:image" content="https://rawikee040-hub.github.io/ayana_dufera/og-image.png">
+<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://rawikee040-hub.github.io/ayana_dufera/og-image.png">
 <meta property="og:title" content="Developer Portfolio">
 <meta property="og:description" content="Personal developer portfolio: projects, skills, education, certificates and contact.">
 <script>try{var t=localStorage.getItem('theme');if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
@@ -16,8 +23,9 @@
 <header class="nav"><div class="wrap bar">
   <a class="brand" href="#home" id="brand">Portfolio</a>
   <nav id="links" aria-label="Main">
-    <a href="#home">Home</a><a href="#about">About</a><a href="#skills">Skills</a><a href="#projects">Projects</a><a href="#education">Education</a><a href="#certificates">Certificates</a><a href="#experience">Experience</a><a href="#services">Services</a><a href="#contact">Contact</a>
+    <a href="#home" data-i18n="n_home">Home</a><a href="#about" data-i18n="n_about">About</a><a href="#skills" data-i18n="n_skills">Skills</a><a href="#projects" data-i18n="n_projects">Projects</a><a href="#education" data-i18n="n_education">Education</a><a href="#certificates" data-i18n="n_certificates">Certificates</a><a href="#experience" data-i18n="n_experience">Experience</a><a href="#services" data-i18n="n_services">Services</a><a href="#testimonials" data-i18n="n_testimonials">Testimonials</a><a href="#contact" data-i18n="n_contact">Contact</a>
   </nav>
+  <select id="langSel" class="lang" aria-label="Language"><option value="en">EN</option><option value="om">OM</option><option value="am">አማ</option></select>
   <button id="themeBtn" class="icon-btn" aria-label="Switch light/dark theme">&#9680;</button>
   <button id="menuBtn" class="icon-btn menu" aria-expanded="false" aria-controls="links" aria-label="Menu">&#9776;</button>
 </div></header>
@@ -29,43 +37,45 @@
     <h1 id="hName">Loading…</h1>
     <p class="lead" id="hTag"></p>
     <div class="cta">
-      <a class="btn primary" href="#projects">View Projects</a>
-      <a class="btn" id="cvBtn" href="" hidden>Download CV</a>
-      <a class="btn ghost" href="#contact">Contact Me</a>
+      <a class="btn primary" href="#projects" data-i18n="b_view">View Projects</a>
+      <a class="btn" id="cvBtn" href="" hidden data-i18n="b_cv">Download CV</a>
+      <a class="btn ghost" href="#contact" data-i18n="b_contact">Contact Me</a>
     </div>
     <div class="social" id="hSocial"></div>
   </div>
   <div class="avatar" id="avatar" aria-hidden="true"></div>
 </section>
 
-<section id="about" class="wrap"><h2>About Me</h2><div class="about" id="aboutBox"><p class="muted">Loading…</p></div></section>
-<section id="skills" class="wrap"><h2>Technical Skills</h2><div id="skillsBox" class="grid"><p class="muted">Loading…</p></div></section>
+<section id="about" class="wrap"><h2 data-i18n="h_about">About Me</h2><div class="about" id="aboutBox"><p class="muted">Loading…</p></div></section>
+<section id="skills" class="wrap"><h2 data-i18n="h_skills">Technical Skills</h2><div id="skillsBox" class="grid"><p class="muted">Loading…</p></div></section>
 
-<section id="projects" class="wrap"><h2>Projects</h2>
+<section id="projects" class="wrap"><h2 data-i18n="n_projects">Projects</h2>
   <div class="toolbar">
     <label class="sr" for="q">Search projects</label>
-    <input id="q" type="search" placeholder="Search projects by title…" autocomplete="off">
+    <input id="q" type="search" placeholder="Search by title, tool or category…" data-i18n-ph="ph_search" autocomplete="off">
     <label class="sr" for="cat">Category</label>
-    <select id="cat"><option value="">All categories</option></select>
+    <select id="cat"><option value="" data-i18n="all_cat">All categories</option></select>
   </div>
   <div id="projectsBox" class="grid"><p class="muted">Loading…</p></div>
 </section>
 
-<section id="education" class="wrap"><h2>Education</h2><div id="eduBox" class="timeline"><p class="muted">Loading…</p></div></section>
-<section id="certificates" class="wrap"><h2>Certificates</h2><div id="certBox" class="grid"><p class="muted">Loading…</p></div></section>
-<section id="experience" class="wrap"><h2>Experience</h2><div id="expBox" class="timeline"><p class="muted">Loading…</p></div></section>
-<section id="services" class="wrap"><h2>Services</h2><div id="svcBox" class="grid"><p class="muted">Loading…</p></div></section>
+<section id="education" class="wrap"><h2 data-i18n="n_education">Education</h2><div id="eduBox" class="timeline"><p class="muted">Loading…</p></div></section>
+<section id="certificates" class="wrap"><h2 data-i18n="n_certificates">Certificates</h2><div id="certBox" class="grid"><p class="muted">Loading…</p></div></section>
+<section id="experience" class="wrap"><h2 data-i18n="n_experience">Experience</h2><div id="expBox" class="timeline"><p class="muted">Loading…</p></div></section>
+<section id="services" class="wrap"><h2 data-i18n="n_services">Services</h2><div id="svcBox" class="grid"><p class="muted">Loading…</p></div></section>
 
-<section id="contact" class="wrap"><h2>Contact</h2>
+<section id="testimonials" class="wrap"><h2 data-i18n="n_testimonials">Testimonials</h2><div id="testiBox" class="grid"><p class="muted">Loading…</p></div></section>
+
+<section id="contact" class="wrap"><h2 data-i18n="n_contact">Contact</h2>
   <div class="contact">
     <div id="contactInfo" class="muted"></div>
     <form id="form" novalidate>
       <div class="hp" aria-hidden="true"><label>Website <input name="website" tabindex="-1" autocomplete="off"></label></div>
-      <label>Full name<input name="name" required maxlength="100" autocomplete="name"></label><small class="err" data-for="name"></small>
-      <label>Email address<input name="email" type="email" required maxlength="190" autocomplete="email"></label><small class="err" data-for="email"></small>
-      <label>Subject<input name="subject" required maxlength="150"></label><small class="err" data-for="subject"></small>
-      <label>Message<textarea name="message" rows="5" required maxlength="5000"></textarea></label><small class="err" data-for="message"></small>
-      <button class="btn primary" id="sendBtn" type="submit">Send Message</button>
+      <label data-i18n="f_name">Full name<input name="name" required maxlength="100" autocomplete="name"></label><small class="err" data-for="name"></small>
+      <label data-i18n="f_email">Email address<input name="email" type="email" required maxlength="190" autocomplete="email"></label><small class="err" data-for="email"></small>
+      <label data-i18n="f_subject">Subject<input name="subject" required maxlength="150"></label><small class="err" data-for="subject"></small>
+      <label data-i18n="f_msg">Message<textarea name="message" rows="5" required maxlength="5000"></textarea></label><small class="err" data-for="message"></small>
+      <button class="btn primary" id="sendBtn" type="submit" data-i18n="f_send">Send Message</button>
       <p id="formMsg" role="status" aria-live="polite"></p>
     </form>
   </div>
@@ -74,12 +84,12 @@
 
 <footer><div class="wrap foot">
   <div><strong id="fName">Portfolio</strong><p class="muted" id="fText"></p></div>
-  <nav aria-label="Footer"><a href="#about">About</a><a href="#projects">Projects</a><a href="#contact">Contact</a></nav>
+  <nav aria-label="Footer"><a href="#about" data-i18n="n_about">About</a><a href="#projects" data-i18n="n_projects">Projects</a><a href="#contact" data-i18n="n_contact">Contact</a></nav>
   <div class="social" id="fSocial"></div>
   <p class="muted copy">&copy; <span id="year"></span> <span id="fCopy"></span>. All rights reserved. <a href="#home">Back to top &uarr;</a></p>
 </div></footer>
 
-<dialog id="dlg" aria-labelledby="dTitle"><div class="dlg-in"><button class="icon-btn close" id="dClose" aria-label="Close">&times;</button><div id="dBody"></div></div></dialog>
+<dialog id="dlg" aria-labelledby="dTitle"><div class="dlg-in"><button class="icon-btn close" id="dClose" aria-label="Close">&times;</button><div id="dBody"></div><p id="dShare"></p></div></dialog>
 <script type="module" src="app.js"></script>
 </body>
 </html>

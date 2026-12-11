@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://rawikee040-hub.github.io/ayana_dufera/sitemap.xml

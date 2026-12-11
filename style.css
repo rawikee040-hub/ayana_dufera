@@ -44,3 +44,18 @@ dialog::backdrop{background:rgba(0,0,0,.65)}.dlg-in{padding:24px;position:relati
 .hero{grid-template-columns:1fr;min-height:0;text-align:center}.hero .cta,.hero .social,.hero .lead{justify-content:center;margin-inline:auto}.avatar{order:-1;width:200px}
 .contact,.foot{grid-template-columns:1fr}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}.reveal{opacity:1;transform:none}}
+
+.quote{margin:0}.quote blockquote{margin:0;font-size:1.02rem;line-height:1.6}.quote figcaption{margin-top:6px}
+#dShare{margin:12px 0 0}
+
+.lang{height:40px;border-radius:10px;background:var(--bg2);border:1px solid var(--line);color:var(--text);padding:0 6px;font:inherit;font-size:.85rem;cursor:pointer;width:auto}
+.bar-fill{width:0!important;transition:width 1.2s cubic-bezier(.2,.7,.2,1)}
+.reveal.in .bar-fill{width:var(--w)!important}
+.timeline .when.muted{color:var(--accent);font-weight:600;font-size:.85rem;letter-spacing:.02em}
+.timeline .card::before{box-shadow:0 0 0 4px var(--bg),0 0 0 6px var(--accent);transition:transform .3s}.timeline .card:hover::before{transform:scale(1.25)}
+.reveal.in .grid>*,.reveal.in .timeline>*{animation:rise .6s both}
+.reveal.in .grid>*:nth-child(2),.reveal.in .timeline>*:nth-child(2){animation-delay:.08s}.reveal.in .grid>*:nth-child(3),.reveal.in .timeline>*:nth-child(3){animation-delay:.16s}
+.reveal.in .grid>*:nth-child(n+4),.reveal.in .timeline>*:nth-child(n+4){animation-delay:.24s}
+@keyframes rise{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+@media(prefers-reduced-motion:reduce){.bar-fill{width:var(--w)!important;transition:none}.reveal.in .grid>*,.reveal.in .timeline>*{animation:none}}
+@media print{.nav,#themeBtn,.lang,.toolbar,form{display:none!important}.reveal{opacity:1!important;transform:none!important}}
