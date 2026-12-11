@@ -93,3 +93,13 @@ body{overflow-x:clip}
 .hero:not(.fb) .cover.on{background:linear-gradient(rgba(0,0,0,.3),rgba(0,0,0,.1)),var(--cover) var(--pos,center 35%)/cover no-repeat;background:linear-gradient(to bottom,color-mix(in srgb,var(--bg) 14%,transparent) 0%,color-mix(in srgb,var(--bg) 28%,transparent) 60%,var(--bg) 100%),var(--cover) var(--pos,center 35%)/cover no-repeat}
 .hero.has-cover:not(.fb) .avatar{width:min(170px,55vw);box-shadow:0 0 0 5px var(--bg),0 6px 20px rgba(0,0,0,.35)}
 @media(min-width:861px){.hero.has-cover:not(.fb) .avatar{width:min(260px,30vw)}}
+
+/* hero text adapts to the cover photo (set by app.js): .tl = light text, .td = dark text */
+.hero.tl:not(.fb){--hfg:#fff;--hfg2:rgba(255,255,255,.92);--heb:#cfe0ff;--hsh:rgba(0,0,0,.7)}
+.hero.td:not(.fb){--hfg:#0b1220;--hfg2:#1c2740;--heb:#1a3bb8;--hsh:rgba(255,255,255,.8)}
+.hero.has-cover:not(.fb) .cover~div:not(.avatar){text-shadow:0 1px 3px var(--hsh),0 0 16px var(--hsh)}
+.hero.has-cover:not(.fb) h1{color:var(--hfg,inherit)}
+.hero.has-cover:not(.fb) .lead,.hero.has-cover:not(.fb) .social a{color:var(--hfg2,var(--muted))}
+.hero.has-cover:not(.fb) .eyebrow{color:var(--heb,var(--accent))}
+.hero.has-cover:not(.fb) .btn.ghost{color:var(--hfg,var(--text));border-color:var(--hfg,var(--line));text-shadow:none}
+.hero.has-cover:not(.fb) .btn{text-shadow:none}
