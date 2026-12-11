@@ -1,0 +1,374 @@
+'use strict';
+import { app, db, fs } from './fb.js';
+import * as au from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
+const { collection, getDocs, getDoc, doc, setDoc, addDoc, updateDoc, deleteDoc } = fs;
+const auth = au.getAuth(app);
+let off; const authReady = new Promise((r) => { off = au.onAuthStateChanged(auth, () => { off && off(); r(); }); });
+const $ = (s) => document.querySelector(s);
+
+function h(tag, attrs = {}, ...kids) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (v == null || v === false) continue;
+    if (k === 'text') e.textContent = v; else if (k === 'class') e.className = v;
+    else if (k.startsWith('on')) e.addEventListener(k.slice(2), v); else e.setAttribute(k, v === true ? '' : v);
+  }
+  kids.flat().forEach((c) => { if (c != null && c !== false) e.append(c.nodeType ? c : document.createTextNode(c)); });
+  return e;
+}
+function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('show'), 2800); }
+
+// ---- Firestore-backed data layer (same call shapes the dashboard UI uses) ----
+const COL = { skills: 'skills', projects: 'projects', 'project-categories': 'categories', education: 'education', certificates: 'certificates', experience: 'experience', services: 'services', 'social-links': 'socialLinks' };
+const out = (data, meta) => ({ success: true, data, meta });
+const fail = (msg, errors = {}) => Object.assign(new Error(msg), { errors });
+const iso = (v) => (v && v.toDate ? v.toDate().toLocaleString() : v);
+const ms = (v) => (v && v.toMillis ? v.toMillis() : 0);
+const paged = (rowsAll, p) => { const per = +p.get('per_page') || 15, pg = Math.max(1, +p.get('page') || 1);
+  return out(rowsAll.slice((pg - 1) * per, pg * per), { page: pg, per_page: per, total: rowsAll.length, total_pages: Math.max(1, Math.ceil(rowsAll.length / per)) }); };
+const all = async (c) => (await getDocs(collection(db, c))).docs.map((x) => ({ id: x.id, ...x.data() }));
+
+function toDataUrl(file) {
+  return new Promise((res, rej) => {
+    const img = new Image(), url = URL.createObjectURL(file);
+    img.onload = () => {
+      for (const [max, q] of [[900, 0.8], [600, 0.7], [400, 0.6]]) {
+        const s = Math.min(1, max / Math.max(img.width, img.height)), c = document.createElement('canvas');
+        c.width = Math.round(img.width * s); c.height = Math.round(img.height * s);
+        const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(img, 0, 0, c.width, c.height);
+        const d = c.toDataURL('image/jpeg', q);
+        if (d.length < 300000 || max === 400) { URL.revokeObjectURL(url); return res(d); }
+      }
+    };
+    img.onerror = () => rej(fail('Could not read that image.'));
+    img.src = url;
+  });
+}
+function shape(fields, d) {
+  const r = { ...d };
+  fields.filter((f) => f.t === 'file').forEach((f) => { r[f.n] = d[f.n + '_url'] || ''; });
+  if (Array.isArray(d.images)) r.images_text = d.images.map((i) => i.url).join('\n');
+  return r;
+}
+async function fromForm(fields, fd) {
+  const d = {}, errors = {};
+  for (const f of fields) {
+    if (f.t === 'file') {
+      const file = fd.get(f.n);
+      if (file && file.size) d[f.n + '_url'] = await toDataUrl(file); else if (fd.get('remove_' + f.n)) d[f.n + '_url'] = '';
+      continue;
+    }
+    const v = String(fd.get(f.n) ?? '').trim();
+    if (f.req && !v && f.t !== 'checkbox') { errors[f.n] = 'This field is required.'; continue; }
+    d[f.n] = f.t === 'checkbox' ? v === '1' : f.t === 'number' ? (v === '' ? 0 : Number(v)) : v;
+  }
+  if (Object.keys(errors).length) throw fail('Validation failed.', errors);
+  return d;
+}
+
+async function api(path, { method = 'GET', body } = {}) {
+  await authReady;
+  const [p, qs] = path.split('?'), params = new URLSearchParams(qs || '');
+  const [key, id] = p.replace('/admin/', '').split('/');
+  const m = (body instanceof FormData && body.get('_method')) || method;
+  if (key === 'login') {
+    try { await au.signInWithEmailAndPassword(auth, body.username, body.password); } catch { throw fail('Invalid email or password.'); }
+    return out({});
+  }
+  if (!auth.currentUser) { showLogin('Please log in again.'); throw new Error('Not authenticated'); }
+  if (key === 'me') return out({ admin: { email: auth.currentUser.email } });
+  if (key === 'logout') { await au.signOut(auth); return out({}); }
+  if (key === 'change-password') {
+    const { current_password: cur, new_password: nw, confirm_password: cf } = body, errors = {};
+    if (nw.length < 12) errors.new_password = 'Use at least 12 characters.';
+    if (nw !== cf) errors.confirm_password = 'Passwords do not match.';
+    if (Object.keys(errors).length) throw fail('Validation failed.', errors);
+    try { await au.reauthenticateWithCredential(auth.currentUser, au.EmailAuthProvider.credential(auth.currentUser.email, cur)); }
+    catch { throw fail('Current password is incorrect.', { current_password: 'Incorrect password.' }); }
+    await au.updatePassword(auth.currentUser, nw); return out({});
+  }
+  if (key === 'dashboard') {
+    const [pr, sk, ce, ed, ex, mg] = await Promise.all(['projects', 'skills', 'certificates', 'education', 'experience', 'messages'].map(all));
+    mg.sort((a, b) => ms(b.created_at) - ms(a.created_at));
+    return out({ total_projects: pr.length, published_projects: pr.filter((x) => x.status === 'published').length, total_skills: sk.length, total_certificates: ce.length,
+      total_education: ed.length, total_experience: ex.length, total_messages: mg.length, unread_messages: mg.filter((x) => !x.is_read).length,
+      recent_messages: mg.slice(0, 5).map((x) => ({ id: x.id, sender_name: x.name, subject: x.subject, is_read: !!x.is_read, created_at: iso(x.created_at) })) });
+  }
+  if (key === 'profile' || key === 'settings') {
+    const ref = doc(db, key, 'main'), fields = key === 'profile' ? PROFILE : SETTINGS;
+    if (m === 'GET') { const s = await getDoc(ref); return out(shape(fields, s.exists() ? s.data() : {})); }
+    await setDoc(ref, await fromForm(fields, body), { merge: true }); return out({});
+  }
+  if (key === 'messages') {
+    const ref = id && doc(db, 'messages', id);
+    const map = (x) => ({ id: x.id, sender_name: x.name, sender_email: x.email, subject: x.subject, message: x.message, is_read: !!x.is_read, created_at: iso(x.created_at) });
+    if (m === 'DELETE') { await deleteDoc(ref); return out({}); }
+    if (m === 'PATCH') { await updateDoc(ref, { is_read: !!body.is_read }); return out({}); }
+    if (id) return out(map({ id, ...(await getDoc(ref)).data() }));
+    const q = (params.get('q') || '').toLowerCase(), st = params.get('status');
+    const list = (await all('messages')).sort((a, b) => ms(b.created_at) - ms(a.created_at))
+      .filter((x) => (!st || (st === 'read') === !!x.is_read) && (!q || [x.name, x.email, x.subject, x.message].join(' ').toLowerCase().includes(q))).map(map);
+    return paged(list, params);
+  }
+  const R = RES[key], c = COL[key];
+  if (!R) throw fail('Unknown resource.');
+  if (m === 'GET' && !id) {
+    const q = (params.get('q') || '').toLowerCase(), st = params.get('status');
+    const list = (await all(c)).filter((r) => (!st || r.status === st) && (!q || R.cols.map((k) => r[k]).join(' ').toLowerCase().includes(q)))
+      .sort((a, b) => (a.display_order | 0) - (b.display_order | 0) || String(a[R.cols[0]] || '').localeCompare(String(b[R.cols[0]] || '')));
+    return paged(list, params);
+  }
+  if (m === 'GET') { const s = await getDoc(doc(db, c, id)); if (!s.exists()) throw fail('Record not found.'); return out(shape(R.fields, { id, ...s.data() })); }
+  if (m === 'DELETE') { await deleteDoc(doc(db, c, id)); return out({}); }
+  const d = await fromForm(R.fields, body);
+  if (R.status && !d.status) d.status = R.status[0];
+  if (d.is_current) d.end_date = '';
+  if (d.start_date && d.end_date && d.end_date < d.start_date) throw fail('Validation failed.', { end_date: 'End date cannot be before the start date.' });
+  if (key === 'projects') {
+    d.technologies = (d.technologies || '').split(',').map((t) => t.trim()).filter(Boolean);
+    d.images = (d.images_text || '').split('\n').map((u) => u.trim()).filter(Boolean).map((url) => ({ url, alt_text: '' })); delete d.images_text;
+    d.category_name = d.category_id ? ((await getDoc(doc(db, 'categories', d.category_id))).data() || {}).category_name || '' : '';
+  }
+  if (id) { await setDoc(doc(db, c, id), d, { merge: true }); return out({ id }); }
+  const ref = await addDoc(collection(db, c), d); return out({ id: ref.id });
+}
+
+// ---- resource definitions ----
+const S = (n, l, o = {}) => ({ n, l, t: 'text', ...o });
+const STATUS_DP = ['draft', 'published'], STATUS_AI = ['active', 'inactive'];
+const RES = {
+  skills: { label: 'Skills', one: 'skill', cols: ['skill_name', 'category', 'proficiency_level', 'status'], status: STATUS_AI, fields: [
+    S('skill_name', 'Skill name', { req: 1 }), S('category', 'Category', { req: 1 }), S('description', 'Description'),
+    S('proficiency_level', 'Proficiency (0-100)', { t: 'number' }), S('icon', 'Icon (optional)'), S('display_order', 'Display order', { t: 'number' }), S('status', 'Status', { t: 'select', opts: STATUS_AI })] },
+  projects: { label: 'Projects', one: 'project', cols: ['title', 'category_id', 'status', 'featured', 'completion_date'], status: STATUS_DP, fields: [
+    S('title', 'Title', { req: 1 }), S('short_description', 'Short description', { t: 'textarea', rows: 2 }), S('full_description', 'Full description', { t: 'textarea', rows: 5 }),
+    S('problem_statement', 'Problem statement', { t: 'textarea', rows: 3 }), S('objectives', 'Objectives', { t: 'textarea', rows: 3 }), S('main_functionalities', 'Main functionalities', { t: 'textarea', rows: 3 }),
+    S('technologies', 'Technologies (comma separated)'), S('category_id', 'Category', { t: 'select', opts: 'cats' }), S('completion_date', 'Completion date', { t: 'date' }),
+    S('github_url', 'GitHub URL', { t: 'url' }), S('live_demo_url', 'Live demo URL', { t: 'url' }),
+    S('status', 'Status', { t: 'select', opts: STATUS_DP }), S('featured', 'Featured project', { t: 'checkbox' }), S('thumbnail', 'Thumbnail image (auto-resized)', { t: 'file', accept: 'image/jpeg,image/png,image/webp' }), S('images_text', 'Screenshot image URLs (one per line)', { t: 'textarea', rows: 3 })] },
+  'project-categories': { label: 'Categories', one: 'category', cols: ['category_name', 'description'], fields: [S('category_name', 'Name', { req: 1 }), S('description', 'Description')] },
+  education: { label: 'Education', one: 'record', cols: ['degree', 'institution_name', 'academic_status', 'status'], status: STATUS_DP, fields: [
+    S('institution_name', 'Institution', { req: 1 }), S('degree', 'Degree / qualification', { req: 1 }), S('department', 'Department'),
+    S('start_date', 'Start date', { t: 'date' }), S('end_date', 'Graduation date', { t: 'date' }), S('academic_status', 'Academic status', { t: 'select', opts: ['completed', 'in_progress', 'paused'] }),
+    S('description', 'Description', { t: 'textarea', rows: 3 }), S('display_order', 'Display order', { t: 'number' }), S('status', 'Status', { t: 'select', opts: STATUS_DP }),
+    S('institution_logo', 'Institution logo (optional)', { t: 'file', accept: 'image/jpeg,image/png,image/webp' })] },
+  certificates: { label: 'Certificates', one: 'certificate', cols: ['certificate_name', 'issuing_organization', 'issue_date', 'status'], status: STATUS_DP, fields: [
+    S('certificate_name', 'Certificate name', { req: 1 }), S('issuing_organization', 'Issuing organization', { req: 1 }), S('issue_date', 'Issue date', { t: 'date' }),
+    S('verification_url', 'Verification URL', { t: 'url' }), S('description', 'Description', { t: 'textarea', rows: 2 }), S('status', 'Status', { t: 'select', opts: STATUS_DP }),
+    S('file_url', 'Certificate file URL (image or PDF link, e.g. cert1.pdf uploaded to this repo)')] },
+  experience: { label: 'Experience', one: 'record', cols: ['job_title', 'organization_name', 'employment_type', 'is_current', 'status'], status: STATUS_DP, fields: [
+    S('organization_name', 'Organization', { req: 1 }), S('job_title', 'Job title', { req: 1 }),
+    S('employment_type', 'Type', { t: 'select', opts: ['internship', 'freelance', 'employment', 'volunteer', 'practical_training'] }),
+    S('start_date', 'Start date', { t: 'date' }), S('end_date', 'End date', { t: 'date' }), S('is_current', 'Current position', { t: 'checkbox' }),
+    S('responsibilities', 'Responsibilities', { t: 'textarea', rows: 3 }), S('achievements', 'Achievements', { t: 'textarea', rows: 3 }), S('status', 'Status', { t: 'select', opts: STATUS_DP })] },
+  services: { label: 'Services', one: 'service', cols: ['service_title', 'display_order', 'status'], status: STATUS_AI, fields: [
+    S('service_title', 'Title', { req: 1 }), S('description', 'Description', { t: 'textarea', rows: 3 }), S('technologies', 'Technologies (comma separated)'), S('icon', 'Icon (optional)'),
+    S('display_order', 'Display order', { t: 'number' }), S('status', 'Status', { t: 'select', opts: STATUS_AI })] },
+  'social-links': { label: 'Social Links', one: 'link', cols: ['platform_name', 'profile_url', 'status'], status: STATUS_AI, fields: [
+    S('platform_name', 'Platform', { req: 1 }), S('profile_url', 'Profile URL', { t: 'url', req: 1 }), S('icon', 'Icon (optional)'), S('display_order', 'Display order', { t: 'number' }), S('status', 'Status', { t: 'select', opts: STATUS_AI })] },
+};
+const IMG = 'image/jpeg,image/png,image/webp';
+const PROFILE = [S('full_name', 'Full name', { req: 1 }), S('professional_title', 'Professional title'), S('tagline', 'Tagline'), S('biography', 'Biography', { t: 'textarea', rows: 5 }),
+  S('career_interests', 'Career interests', { t: 'textarea', rows: 2 }), S('professional_goals', 'Professional goals', { t: 'textarea', rows: 2 }), S('current_status', 'Current status'),
+  S('email', 'Public email', { t: 'email' }), S('phone', 'Phone'), S('location', 'Location'), S('github_url', 'GitHub URL', { t: 'url' }), S('linkedin_url', 'LinkedIn URL', { t: 'url' }),
+  S('profile_image', 'Profile photo', { t: 'file', accept: IMG }), S('cv_url', 'CV file URL (e.g. cv.pdf uploaded to this repo, or a Drive link)')];
+const SETTINGS = [S('site_name', 'Website name'), S('professional_title', 'Professional title'), S('contact_email', 'Contact email', { t: 'email' }), S('footer_text', 'Footer text', { t: 'textarea', rows: 2 }),
+  S('meta_description', 'SEO description', { t: 'textarea', rows: 2 }), S('meta_keywords', 'SEO keywords'), S('default_theme', 'Default theme', { t: 'select', opts: ['dark', 'light'] })];
+
+// ---- generic form ----
+let catCache = null;
+async function categories() { if (!catCache) catCache = (await api('/admin/project-categories?per_page=100')).data.map((c) => [c.id, c.category_name]); return catCache; }
+const label = (s) => String(s).replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase());
+
+async function buildForm(fields, rec = {}) {
+  const form = h('form', { class: 'f', novalidate: true });
+  for (const f of fields) {
+    let ctl, val = rec[f.n];
+    if (f.n === 'technologies' && Array.isArray(val)) val = val.join(', ');
+    if (f.t === 'textarea') ctl = h('textarea', { name: f.n, rows: f.rows || 3 }), ctl.value = val ?? '';
+    else if (f.t === 'select') {
+      const opts = f.opts === 'cats' ? await categories() : f.opts.map((o) => [o, label(o)]);
+      ctl = h('select', { name: f.n }, h('option', { value: '', text: f.req ? 'Select…' : '— none —' }), opts.map(([v, t]) => h('option', { value: v, text: t })));
+      ctl.value = val ?? '';
+    } else if (f.t === 'checkbox') ctl = h('input', { type: 'checkbox', name: f.n, checked: !!val });
+    else if (f.t === 'file') ctl = h('input', { type: 'file', name: f.n, accept: f.accept });
+    else { ctl = h('input', { type: f.t, name: f.n, maxlength: f.t === 'text' ? 255 : null }); ctl.value = val ?? ''; }
+    if (f.req) ctl.required = true;
+    const extra = [];
+    if (f.t === 'file' && rec[f.n]) extra.push(h('span', { class: 'muted' }, 'Current: ', h('a', { href: rec[f.n + '_url'] || '#', target: '_blank', rel: 'noopener', text: 'view file' }),
+      ' ', h('label', { class: 'chk' }, h('input', { type: 'checkbox', name: 'remove_' + f.n }), 'Remove')));
+    form.append(h('label', { class: f.t === 'checkbox' ? 'chk' : null }, f.t === 'checkbox' ? [ctl, f.l] : [f.l + (f.req ? ' *' : ''), ctl]), extra, h('small', { class: 'err', 'data-for': f.n }));
+  }
+  return form;
+}
+function toFormData(form, fields, method) {
+  const fd = new FormData();
+  for (const f of fields) {
+    const el = form.elements[f.n];
+    if (f.t === 'checkbox') fd.set(f.n, el.checked ? '1' : '0');
+    else if (f.t === 'file') { if (el.files[0]) fd.set(f.n, el.files[0]); const rm = form.elements['remove_' + f.n]; if (rm && rm.checked) fd.set('remove_' + f.n, '1'); }
+    else fd.set(f.n, el.value);
+  }
+  if (method) fd.set('_method', method);
+  return fd;
+}
+function showErrors(form, err) {
+  form.querySelectorAll('.err').forEach((x) => (x.textContent = ''));
+  Object.entries(err.errors || {}).forEach(([k, v]) => { const el = form.querySelector(`[data-for="${k}"]`); if (el) el.textContent = v; });
+}
+async function submitForm(form, fields, path, method, btn, done) {
+  btn.disabled = true;
+  try { await api(path, { method: 'POST', body: toFormData(form, fields, method) }); await done(); }
+  catch (e) { showErrors(form, e); toast(e.message); } finally { btn.disabled = false; }
+}
+
+// ---- dialog ----
+const dlg = $('#dlg');
+$('#dClose').onclick = () => dlg.close();
+const openDlg = (...kids) => { $('#dBody').replaceChildren(...kids); if (!dlg.open) dlg.showModal(); };
+
+// ---- views ----
+const view = $('#view');
+const render = (...kids) => { view.replaceChildren(...kids); view.focus(); };
+const state = {};
+
+async function listView(key) {
+  const R = RES[key], st = state[key] ||= { page: 1, q: '', status: '' };
+  const q = h('input', { type: 'search', placeholder: 'Search…', 'aria-label': 'Search' }); q.value = st.q;
+  const sel = R.status && h('select', { 'aria-label': 'Filter by status' }, h('option', { value: '', text: 'All statuses' }), R.status.map((s) => h('option', { value: s, text: label(s) })));
+  if (sel) sel.value = st.status;
+  const body = h('div');
+  render(h('div', { class: 'head' }, h('h2', { text: R.label }), h('button', { class: 'btn primary', onclick: () => editView(key) }, '+ Add ' + R.one)), h('div', { class: 'toolbar' }, q, sel), body);
+  let timer; const reload = () => listView.load(key, body, st);
+  q.oninput = () => { clearTimeout(timer); timer = setTimeout(() => { st.q = q.value; st.page = 1; reload(); }, 300); };
+  if (sel) sel.onchange = () => { st.status = sel.value; st.page = 1; reload(); };
+  reload();
+}
+listView.load = async (key, body, st) => {
+  const R = RES[key];
+  try {
+    const params = new URLSearchParams({ page: st.page, per_page: 15, q: st.q, status: st.status });
+    const { data, meta } = await api(`/admin/${key}?${params}`);
+    const cats = key === 'projects' ? new Map(await categories()) : null;
+    const cell = (c, v) => c === 'category_id' ? (cats.get(v) || '—') : typeof v === 'boolean' ? (v ? '✓' : '—') : v == null || v === '' ? '—'
+      : c === 'status' ? h('span', { class: 'badge' + (['published', 'active'].includes(v) ? ' on' : ''), text: v }) : String(v).replace(/_/g, ' ');
+    body.replaceChildren(
+      data.length ? h('div', { class: 'tbl' }, h('table', {}, h('thead', {}, h('tr', {}, R.cols.map((c) => h('th', { text: label(c === 'category_id' ? 'category' : c) })), h('th'))),
+        h('tbody', {}, data.map((r) => h('tr', {}, R.cols.map((c) => h('td', {}, cell(c, r[c]))),
+          h('td', { class: 'act' }, h('button', { class: 'btn sm', onclick: () => editView(key, r.id) }, 'Edit'), ' ',
+            h('button', { class: 'btn sm danger', onclick: () => del(key, r) }, 'Delete'))))))) : h('p', { class: 'muted', text: 'Nothing here yet.' }),
+      meta.total_pages > 1 && h('div', { class: 'pager' }, h('button', { class: 'btn sm', disabled: st.page <= 1, onclick: () => { st.page--; listView.load(key, body, st); } }, '‹ Prev'),
+        `Page ${meta.page} of ${meta.total_pages}`, h('button', { class: 'btn sm', disabled: st.page >= meta.total_pages, onclick: () => { st.page++; listView.load(key, body, st); } }, 'Next ›')));
+  } catch (e) { body.replaceChildren(h('p', { class: 'bad', text: e.message })); }
+};
+async function del(key, r) {
+  const name = r.title || r.skill_name || r.degree || r.certificate_name || r.job_title || r.service_title || r.platform_name || r.category_name || 'this record';
+  if (!confirm(`Delete "${name}"? This cannot be undone.`)) return;
+  try { await api(`/admin/${key}/${r.id}`, { method: 'DELETE' }); toast('Deleted'); listView.load(key, $('#view > div:last-child'), state[key]); } catch (e) { toast(e.message); }
+}
+async function editView(key, id) {
+  const R = RES[key];
+  try {
+    const rec = id ? (await api(`/admin/${key}/${id}`)).data : {};
+    const form = await buildForm(R.fields, rec);
+    const btn = h('button', { class: 'btn primary', type: 'submit', text: id ? 'Save changes' : 'Create' });
+    form.append(btn);
+    form.onsubmit = (e) => { e.preventDefault(); submitForm(form, R.fields, id ? `/admin/${key}/${id}` : `/admin/${key}`, id ? 'PUT' : null, btn, () => { toast('Saved'); dlg.close(); listView(key); }); };
+    openDlg(h('h2', { text: (id ? 'Edit ' : 'Add ') + R.one }), form);
+  } catch (e) { toast(e.message); }
+}
+
+async function singleView(title, path, fields) {
+  const rec = (await api(path)).data;
+  const form = await buildForm(fields, rec);
+  const btn = h('button', { class: 'btn primary', type: 'submit', text: 'Save changes' });
+  form.append(btn);
+  form.onsubmit = (e) => { e.preventDefault(); submitForm(form, fields, path, 'PUT', btn, () => { toast('Saved'); route(); }); };
+  render(h('div', { class: 'head' }, h('h2', { text: title })), h('div', { class: 'box' }, form));
+}
+
+async function dashboardView() {
+  const d = (await api('/admin/dashboard')).data;
+  const stat = (n, t, sub) => h('div', { class: 'stat' }, h('b', { text: n }), t, sub && h('div', { class: 'muted', text: sub }));
+  render(h('h2', { text: 'Overview' }), h('div', { class: 'stats' },
+    stat(d.total_projects, 'Projects', d.published_projects + ' published'), stat(d.total_skills, 'Skills'), stat(d.total_certificates, 'Certificates'),
+    stat(d.total_education, 'Education records'), stat(d.total_experience, 'Experience records'), stat(d.total_messages, 'Messages', d.unread_messages + ' unread')),
+    h('div', { class: 'box' }, h('h3', { text: 'Recent messages' }), d.recent_messages.length ? d.recent_messages.map((m) =>
+      h('p', {}, h('a', { href: '#/messages' }, (m.is_read ? '' : '● ') + m.subject), h('span', { class: 'muted', text: ' — ' + m.sender_name + ', ' + m.created_at }))) : h('p', { class: 'muted', text: 'No messages yet.' })));
+}
+
+async function messagesView() {
+  const st = state.messages ||= { page: 1, q: '', status: '' };
+  const q = h('input', { type: 'search', placeholder: 'Search messages…', 'aria-label': 'Search messages' }); q.value = st.q;
+  const sel = h('select', { 'aria-label': 'Filter' }, [['', 'All'], ['unread', 'Unread'], ['read', 'Read']].map(([v, t]) => h('option', { value: v, text: t }))); sel.value = st.status;
+  const body = h('div');
+  render(h('h2', { text: 'Messages' }), h('div', { class: 'toolbar' }, q, sel), body);
+  const load = async () => {
+    try {
+      const { data, meta } = await api('/admin/messages?' + new URLSearchParams({ page: st.page, per_page: 15, q: st.q, status: st.status }));
+      body.replaceChildren(data.length ? h('div', { class: 'tbl' }, h('table', {}, h('thead', {}, h('tr', {}, ['From', 'Subject', 'Date'].map((t) => h('th', { text: t })), h('th'))),
+        h('tbody', {}, data.map((m) => h('tr', { class: m.is_read ? '' : 'unread' }, h('td', { text: m.sender_name }), h('td', { text: m.subject }), h('td', { text: m.created_at }),
+          h('td', { class: 'act' }, h('button', { class: 'btn sm', onclick: () => openMsg(m.id, load) }, 'Open'), ' ',
+            h('button', { class: 'btn sm danger', onclick: async () => { if (confirm('Delete this message?')) { await api('/admin/messages/' + m.id, { method: 'DELETE' }); load(); } } }, 'Delete'))))))) : h('p', { class: 'muted', text: 'No messages.' }),
+        meta.total_pages > 1 && h('div', { class: 'pager' }, h('button', { class: 'btn sm', disabled: st.page <= 1, onclick: () => { st.page--; load(); } }, '‹ Prev'), `Page ${meta.page} of ${meta.total_pages}`,
+          h('button', { class: 'btn sm', disabled: st.page >= meta.total_pages, onclick: () => { st.page++; load(); } }, 'Next ›')));
+    } catch (e) { body.replaceChildren(h('p', { class: 'bad', text: e.message })); }
+  };
+  let t; q.oninput = () => { clearTimeout(t); t = setTimeout(() => { st.q = q.value; st.page = 1; load(); }, 300); };
+  sel.onchange = () => { st.status = sel.value; st.page = 1; load(); };
+  load();
+}
+async function openMsg(id, refresh) {
+  const m = (await api('/admin/messages/' + id)).data;
+  if (!m.is_read) { await api('/admin/messages/' + id, { method: 'PATCH', body: { is_read: true } }); m.is_read = true; refresh(); }
+  const toggle = h('button', { class: 'btn', onclick: async () => { await api('/admin/messages/' + id, { method: 'PATCH', body: { is_read: !m.is_read } }); dlg.close(); refresh(); } }, 'Mark as ' + (m.is_read ? 'unread' : 'read'));
+  openDlg(h('h2', { text: m.subject }), h('p', { class: 'muted', text: `${m.sender_name} <${m.sender_email}> · ${m.created_at}` }), h('div', { class: 'msgbody', text: m.message }),
+    h('p', {}, h('a', { class: 'btn primary', href: 'mailto:' + encodeURIComponent(m.sender_email).replace('%40', '@') + '?subject=' + encodeURIComponent('Re: ' + m.subject) }, 'Reply by email'), ' ', toggle));
+}
+
+function accountView() {
+  const fields = [S('current_password', 'Current password', { t: 'password', req: 1 }), S('new_password', 'New password (min 12 characters)', { t: 'password', req: 1 }), S('confirm_password', 'Confirm new password', { t: 'password', req: 1 })];
+  const form = h('form', { class: 'f', novalidate: true }, fields.map((f) => [h('label', {}, f.l, h('input', { type: 'password', name: f.n, autocomplete: f.n === 'current_password' ? 'current-password' : 'new-password', required: true })), h('small', { class: 'err', 'data-for': f.n })]));
+  const btn = h('button', { class: 'btn primary', type: 'submit', text: 'Change password' }); form.append(btn);
+  form.onsubmit = async (e) => {
+    e.preventDefault(); btn.disabled = true;
+    try { await api('/admin/change-password', { method: 'POST', body: Object.fromEntries(new FormData(form)) }); form.reset(); showErrors(form, {}); toast('Password updated'); }
+    catch (er) { showErrors(form, er); toast(er.message); } finally { btn.disabled = false; }
+  };
+  render(h('h2', { text: 'Account' }), h('div', { class: 'box' }, form));
+}
+
+// ---- routing & auth ----
+const PAGES = [['dashboard', 'Overview'], ['profile', 'Profile'], ['skills', 'Skills'], ['projects', 'Projects'], ['project-categories', 'Categories'], ['education', 'Education'],
+  ['certificates', 'Certificates'], ['experience', 'Experience'], ['services', 'Services'], ['social-links', 'Social Links'], ['messages', 'Messages'], ['settings', 'Settings'], ['account', 'Account']];
+$('#nav').replaceChildren(...PAGES.map(([k, t]) => h('a', { href: '#/' + k, 'data-k': k, text: t })));
+
+async function route() {
+  const key = location.hash.replace('#/', '') || 'dashboard';
+  document.querySelectorAll('#nav a').forEach((a) => a.classList.toggle('on', a.dataset.k === key));
+  try {
+    if (key === 'dashboard') await dashboardView();
+    else if (key === 'profile') await singleView('Profile', '/admin/profile', PROFILE);
+    else if (key === 'settings') await singleView('Website Settings', '/admin/settings', SETTINGS);
+    else if (key === 'messages') await messagesView();
+    else if (key === 'account') accountView();
+    else if (RES[key]) await listView(key);
+    else location.hash = '#/dashboard';
+  } catch (e) { if (e.message !== 'Not authenticated') render(h('p', { class: 'bad', text: e.message })); }
+}
+window.addEventListener('hashchange', route);
+
+function showLogin(msg = '') { $('#app').hidden = true; $('#login').hidden = false; $('#loginMsg').textContent = msg; }
+async function showApp() { $('#login').hidden = true; $('#app').hidden = false; await route(); }
+$('#loginForm').onsubmit = async (e) => {
+  e.preventDefault();
+  const f = e.target, btn = f.querySelector('button'); btn.disabled = true; $('#loginMsg').textContent = '';
+  try { await api('/admin/login', { method: 'POST', body: { username: f.username.value.trim(), password: f.password.value } }); f.reset(); showApp(); }
+  catch (er) { $('#loginMsg').textContent = er.message; } finally { btn.disabled = false; }
+};
+$('#logout').onclick = async () => { try { await api('/admin/logout', { method: 'POST' }); } catch {} catFlush(); showLogin(); };
+const catFlush = () => { catCache = null; Object.keys(state).forEach((k) => delete state[k]); };
+
+(async function init() {
+  try { await api('/admin/me'); showApp(); } catch { showLogin(); }
+})();

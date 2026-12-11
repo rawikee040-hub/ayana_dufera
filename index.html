@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Developer Portfolio</title>
+<meta name="description" content="Personal developer portfolio: projects, skills, education, certificates and contact.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Developer Portfolio">
+<meta property="og:description" content="Personal developer portfolio: projects, skills, education, certificates and contact.">
+<script>try{var t=localStorage.getItem('theme');if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="nav"><div class="wrap bar">
+  <a class="brand" href="#home" id="brand">Portfolio</a>
+  <nav id="links" aria-label="Main">
+    <a href="#home">Home</a><a href="#about">About</a><a href="#skills">Skills</a><a href="#projects">Projects</a><a href="#education">Education</a><a href="#certificates">Certificates</a><a href="#experience">Experience</a><a href="#services">Services</a><a href="#contact">Contact</a>
+  </nav>
+  <button id="themeBtn" class="icon-btn" aria-label="Switch light/dark theme">&#9680;</button>
+  <button id="menuBtn" class="icon-btn menu" aria-expanded="false" aria-controls="links" aria-label="Menu">&#9776;</button>
+</div></header>
+
+<main id="main">
+<section id="home" class="hero wrap">
+  <div>
+    <p class="eyebrow" id="hTitle"></p>
+    <h1 id="hName">Loading…</h1>
+    <p class="lead" id="hTag"></p>
+    <div class="cta">
+      <a class="btn primary" href="#projects">View Projects</a>
+      <a class="btn" id="cvBtn" href="" hidden>Download CV</a>
+      <a class="btn ghost" href="#contact">Contact Me</a>
+    </div>
+    <div class="social" id="hSocial"></div>
+  </div>
+  <div class="avatar" id="avatar" aria-hidden="true"></div>
+</section>
+
+<section id="about" class="wrap"><h2>About Me</h2><div class="about" id="aboutBox"><p class="muted">Loading…</p></div></section>
+<section id="skills" class="wrap"><h2>Technical Skills</h2><div id="skillsBox" class="grid"><p class="muted">Loading…</p></div></section>
+
+<section id="projects" class="wrap"><h2>Projects</h2>
+  <div class="toolbar">
+    <label class="sr" for="q">Search projects</label>
+    <input id="q" type="search" placeholder="Search projects by title…" autocomplete="off">
+    <label class="sr" for="cat">Category</label>
+    <select id="cat"><option value="">All categories</option></select>
+  </div>
+  <div id="projectsBox" class="grid"><p class="muted">Loading…</p></div>
+</section>
+
+<section id="education" class="wrap"><h2>Education</h2><div id="eduBox" class="timeline"><p class="muted">Loading…</p></div></section>
+<section id="certificates" class="wrap"><h2>Certificates</h2><div id="certBox" class="grid"><p class="muted">Loading…</p></div></section>
+<section id="experience" class="wrap"><h2>Experience</h2><div id="expBox" class="timeline"><p class="muted">Loading…</p></div></section>
+<section id="services" class="wrap"><h2>Services</h2><div id="svcBox" class="grid"><p class="muted">Loading…</p></div></section>
+
+<section id="contact" class="wrap"><h2>Contact</h2>
+  <div class="contact">
+    <div id="contactInfo" class="muted"></div>
+    <form id="form" novalidate>
+      <div class="hp" aria-hidden="true"><label>Website <input name="website" tabindex="-1" autocomplete="off"></label></div>
+      <label>Full name<input name="name" required maxlength="100" autocomplete="name"></label><small class="err" data-for="name"></small>
+      <label>Email address<input name="email" type="email" required maxlength="190" autocomplete="email"></label><small class="err" data-for="email"></small>
+      <label>Subject<input name="subject" required maxlength="150"></label><small class="err" data-for="subject"></small>
+      <label>Message<textarea name="message" rows="5" required maxlength="5000"></textarea></label><small class="err" data-for="message"></small>
+      <button class="btn primary" id="sendBtn" type="submit">Send Message</button>
+      <p id="formMsg" role="status" aria-live="polite"></p>
+    </form>
+  </div>
+</section>
+</main>
+
+<footer><div class="wrap foot">
+  <div><strong id="fName">Portfolio</strong><p class="muted" id="fText"></p></div>
+  <nav aria-label="Footer"><a href="#about">About</a><a href="#projects">Projects</a><a href="#contact">Contact</a></nav>
+  <div class="social" id="fSocial"></div>
+  <p class="muted copy">&copy; <span id="year"></span> <span id="fCopy"></span>. All rights reserved. <a href="#home">Back to top &uarr;</a></p>
+</div></footer>
+
+<dialog id="dlg" aria-labelledby="dTitle"><div class="dlg-in"><button class="icon-btn close" id="dClose" aria-label="Close">&times;</button><div id="dBody"></div></div></dialog>
+<script type="module" src="app.js"></script>
+</body>
+</html>

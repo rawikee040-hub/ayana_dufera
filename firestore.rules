@@ -1,0 +1,32 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Replace with YOUR admin user's UID (Firebase console > Authentication > Users > User UID).
+    function isAdmin() { return request.auth != null && request.auth.uid == 'eCZhRxDnnNg1Ibh1so1g6r6LzNh1'; }
+    function visible() { return resource.data.status in ['published', 'active']; }
+
+    match /profile/{id}    { allow read: if true; allow write: if isAdmin(); }
+    match /settings/{id}   { allow read: if true; allow write: if isAdmin(); }
+    match /categories/{id} { allow read: if true; allow write: if isAdmin(); }
+
+    match /skills/{id}       { allow read: if visible() || isAdmin(); allow write: if isAdmin(); }
+    match /projects/{id}     { allow read: if visible() || isAdmin(); allow write: if isAdmin(); }
+    match /education/{id}    { allow read: if visible() || isAdmin(); allow write: if isAdmin(); }
+    match /certificates/{id} { allow read: if visible() || isAdmin(); allow write: if isAdmin(); }
+    match /experience/{id}   { allow read: if visible() || isAdmin(); allow write: if isAdmin(); }
+    match /services/{id}     { allow read: if visible() || isAdmin(); allow write: if isAdmin(); }
+    match /socialLinks/{id}  { allow read: if visible() || isAdmin(); allow write: if isAdmin(); }
+
+    // Visitors may only CREATE a well-formed message. Only the admin can read, change or delete.
+    match /messages/{id} {
+      allow create: if request.resource.data.keys().hasOnly(['name', 'email', 'subject', 'message', 'is_read', 'created_at'])
+        && request.resource.data.name is string && request.resource.data.name.size() >= 2 && request.resource.data.name.size() <= 100
+        && request.resource.data.email is string && request.resource.data.email.size() >= 5 && request.resource.data.email.size() <= 190
+        && request.resource.data.subject is string && request.resource.data.subject.size() >= 3 && request.resource.data.subject.size() <= 150
+        && request.resource.data.message is string && request.resource.data.message.size() >= 10 && request.resource.data.message.size() <= 5000
+        && request.resource.data.is_read == false
+        && request.resource.data.created_at == request.time;
+      allow read, update, delete: if isAdmin();
+    }
+  }
+}

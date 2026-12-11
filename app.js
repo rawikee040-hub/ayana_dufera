@@ -1,0 +1,224 @@
+'use strict';
+// API base: same-origin by default. Override by defining window.PORTFOLIO_API before this script.
+import { db, fs } from './fb.js';
+const { collection, getDocs, getDoc, doc, query, where, addDoc, serverTimestamp } = fs;
+const DEMO = new URLSearchParams(location.search).has('demo');   // ?demo=1 previews the layout with sample data
+const $ = (s) => document.querySelector(s);
+
+function h(tag, attrs = {}, ...kids) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (v == null || v === false) continue;
+    if (k === 'text') e.textContent = v;
+    else if (k === 'class') e.className = v;
+    else if (k.startsWith('on')) e.addEventListener(k.slice(2), v);
+    else e.setAttribute(k, v);
+  }
+  kids.flat().forEach((c) => { if (c != null && c !== false) e.append(c.nodeType ? c : document.createTextNode(c)); });
+  return e;
+}
+const safe = (u) => { try { const x = new URL(u, location.href); return ['http:', 'https:'].includes(x.protocol) ? x.href : null; } catch { return null; } };
+const fmt = (d) => d ? new Date(d + 'T00:00:00').toLocaleDateString(undefined, { year: 'numeric', month: 'short' }) : '';
+const range = (a, b, cur) => [fmt(a), cur ? 'Present' : fmt(b)].filter(Boolean).join(' – ');
+const link = (label, url, cls) => { const u = safe(url); return u ? h('a', { href: u, target: '_blank', rel: 'noopener noreferrer', class: cls, text: label }) : null; };
+const empty = (box, msg) => box.replaceChildren(h('p', { class: 'muted', text: msg }));
+
+const demo = {
+  '/profile': { full_name: 'Your Name', professional_title: 'Computer Science Student | Web Developer', tagline: 'I build secure, responsive web applications with PHP, MySQL and JavaScript.', biography: 'Sample biography text. Replace it from the Admin Dashboard.', career_interests: 'Full-stack web development', professional_goals: 'Grow into a software engineer.', current_status: 'Open to opportunities', location: 'Ethiopia', email: 'you@example.com', github_url: 'https://github.com/', linkedin_url: 'https://linkedin.com/', cv_available: false },
+  '/settings': { site_name: 'Your Name', footer_text: 'Built with HTML, CSS, JavaScript, PHP and MySQL.' },
+  '/skills': [['HTML5', 'Frontend Development', 90], ['CSS3', 'Frontend Development', 85], ['PHP', 'Backend Development', 80], ['MySQL', 'Database Management', 80], ['Git', 'Development Tools', 75]].map(([skill_name, category, proficiency_level]) => ({ skill_name, category, proficiency_level })),
+  '/project-categories': [{ id: 1, category_name: 'Web Applications' }, { id: 2, category_name: 'Management Systems' }],
+  '/projects': [{ id: 1, title: 'Sample Project', short_description: 'A short description of what this project does.', category_name: 'Web Applications', technologies: ['PHP', 'MySQL', 'JavaScript'] }, { id: 2, title: 'Another Project', short_description: 'Another example card.', category_name: 'Management Systems', technologies: ['PHP', 'MySQL'] }],
+  '/projects/1': { id: 1, title: 'Sample Project', category_name: 'Web Applications', full_description: 'Longer description.', problem_statement: 'The problem it solves.', objectives: 'Its goals.', main_functionalities: 'Key features.', technologies: ['PHP', 'MySQL'], images: [] },
+  '/education': [{ institution_name: 'Sample University', degree: 'BSc in Computer Science', department: 'Computer Science', start_date: '2022-09-01', academic_status: 'in_progress', description: 'Coursework in software engineering and databases.' }],
+  '/certificates': [{ certificate_name: 'Sample Certificate', issuing_organization: 'Sample Academy', issue_date: '2025-06-01', description: 'Completed course.' }],
+  '/experience': [{ organization_name: 'Sample Organization', job_title: 'Web Developer', employment_type: 'internship', start_date: '2025-01-01', is_current: true, responsibilities: 'Built and maintained web features.' }],
+  '/services': [{ service_title: 'Website Development', description: 'Responsive, fast websites.', technologies: ['HTML', 'CSS', 'JS'] }, { service_title: 'Database Design', description: 'Clean relational schemas.', technologies: ['MySQL'] }],
+  '/social-links': [{ platform_name: 'GitHub', profile_url: 'https://github.com/' }],
+};
+
+const PUB = { '/skills': ['skills', 'active'], '/education': ['education', 'published'], '/certificates': ['certificates', 'published'], '/experience': ['experience', 'published'],
+  '/services': ['services', 'active'], '/social-links': ['socialLinks', 'active'], '/project-categories': ['categories', null] };
+const rows = async (c, status) => (await getDocs(status ? query(collection(db, c), where('status', '==', status)) : collection(db, c))).docs.map((d) => ({ id: d.id, ...d.data() }));
+const str = (v) => String(v || '');
+let projectCache = null;
+async function get(path, params = {}) {
+  if (DEMO) return demo[path.split('?')[0]];
+  if (path === '/profile' || path === '/settings') {
+    const s = await getDoc(doc(db, path.slice(1), 'main'));
+    if (!s.exists()) throw new Error('Not found');
+    const d = s.data(); if (path === '/profile') d.cv_available = !!d.cv_url; return d;
+  }
+  if (path.startsWith('/projects')) {
+    projectCache ||= await rows('projects', 'published');
+    if (path !== '/projects') return projectCache.find((p) => p.id === path.split('/')[2]);
+    const q = str(params.q).toLowerCase();
+    return projectCache.filter((p) => (!params.category || p.category_id === params.category) && (!q || str(p.title).toLowerCase().includes(q)))
+      .sort((a, b) => (b.featured | 0) - (a.featured | 0) || str(b.completion_date).localeCompare(str(a.completion_date)));
+  }
+  const [c, s] = PUB[path]; const r = await rows(c, s);
+  if (path === '/services') r.forEach((x) => (x.technologies = x.technologies ? str(x.technologies).split(',').map((t) => t.trim()) : []));
+  if (path === '/experience') r.sort((a, b) => (b.is_current | 0) - (a.is_current | 0) || str(b.start_date).localeCompare(str(a.start_date)));
+  else if (path === '/certificates') r.sort((a, b) => str(b.issue_date).localeCompare(str(a.issue_date)));
+  else if (path === '/skills') r.sort((a, b) => str(a.category).localeCompare(str(b.category)) || (a.display_order | 0) - (b.display_order | 0));
+  else if (path === '/project-categories') r.sort((a, b) => str(a.category_name).localeCompare(str(b.category_name)));
+  else r.sort((a, b) => (a.display_order | 0) - (b.display_order | 0));
+  return r;
+}
+const safeGet = (p, q) => get(p, q).catch(() => null);
+
+// ---- theme & nav ----
+const root = document.documentElement;
+$('#themeBtn').onclick = () => { const t = root.dataset.theme === 'dark' ? 'light' : 'dark'; root.dataset.theme = t; try { localStorage.setItem('theme', t); } catch {} };
+$('#menuBtn').onclick = (e) => { const o = $('#links').classList.toggle('open'); e.currentTarget.setAttribute('aria-expanded', o); };
+$('#links').addEventListener('click', () => { $('#links').classList.remove('open'); $('#menuBtn').setAttribute('aria-expanded', 'false'); });
+$('#year').textContent = new Date().getFullYear();
+
+// ---- renderers ----
+function renderProfile(p) {
+  if (!p) { $('#hName').textContent = 'Welcome'; empty($('#aboutBox'), 'Profile information is not available right now.'); return; }
+  $('#hName').textContent = p.full_name;
+  $('#hTitle').textContent = p.professional_title || '';
+  $('#hTag').textContent = p.tagline || '';
+  document.title = p.full_name + (p.professional_title ? ' | ' + p.professional_title : '');
+  const av = $('#avatar');
+  if (p.profile_image_url) av.style.backgroundImage = `url("${encodeURI(p.profile_image_url)}")`; else av.textContent = p.full_name.split(/\s+/).map((w) => w[0]).slice(0, 2).join('').toUpperCase();
+  if (p.cv_available) { const b = $('#cvBtn'); b.href = p.cv_url; b.hidden = false; }
+  const soc = [link('GitHub', p.github_url), link('LinkedIn', p.linkedin_url)].filter(Boolean);
+  $('#hSocial').replaceChildren(...soc);
+
+  const about = [];
+  if (p.biography) about.push(h('p', { text: p.biography }));
+  [['Career interests', p.career_interests], ['Professional goals', p.professional_goals], ['Current status', p.current_status], ['Location', p.location]]
+    .forEach(([t, v]) => { if (v) about.push(h('h3', { text: t }), h('p', { text: v })); });
+  about.length ? $('#aboutBox').replaceChildren(...about) : empty($('#aboutBox'), 'No information added yet.');
+
+  const info = [];
+  if (p.email) info.push(h('p', {}, 'Email: ', h('a', { href: 'mailto:' + p.email, text: p.email })));
+  if (p.phone) info.push(h('p', { text: 'Phone: ' + p.phone }));
+  if (p.location) info.push(h('p', { text: 'Location: ' + p.location }));
+  $('#contactInfo').replaceChildren(h('p', { text: "Have a project or opportunity in mind? Send me a message and I'll get back to you." }), ...info);
+}
+
+function renderSettings(s, p) {
+  const name = (s && s.site_name) || (p && p.full_name) || 'Portfolio';
+  $('#brand').textContent = name; $('#fName').textContent = name; $('#fCopy').textContent = name;
+  if (s && s.footer_text) $('#fText').textContent = s.footer_text;
+  if (s && s.meta_description) { document.querySelector('meta[name=description]').content = s.meta_description; document.querySelector('meta[property="og:description"]').content = s.meta_description; }
+  document.querySelector('meta[property="og:title"]').content = document.title;
+  let saved = null; try { saved = localStorage.getItem('theme'); } catch {}
+  if (!saved && s && (s.default_theme === 'light' || s.default_theme === 'dark')) root.dataset.theme = s.default_theme;
+}
+
+function renderSkills(list) {
+  const box = $('#skillsBox');
+  if (!list || !list.length) return empty(box, 'No skills added yet.');
+  const groups = {};
+  list.forEach((s) => (groups[s.category] ||= []).push(s));
+  box.replaceChildren(...Object.entries(groups).map(([cat, items]) => h('div', { class: 'card' }, h('h3', { text: cat }),
+    items.map((s) => h('div', { class: 'skill-row' },
+      h('span', {}, h('b', { text: s.skill_name }), h('span', { class: 'muted', text: s.proficiency_level + '%' })),
+      h('div', { class: 'bar-track', role: 'progressbar', 'aria-label': s.skill_name, 'aria-valuenow': s.proficiency_level, 'aria-valuemin': 0, 'aria-valuemax': 100 },
+        h('div', { class: 'bar-fill', style: `width:${Math.min(100, +s.proficiency_level || 0)}%` }))))))) ;
+}
+
+function projectCard(p) {
+  const thumb = h('div', { class: 'thumb' });
+  if (p.thumbnail_url) thumb.style.backgroundImage = `url("${encodeURI(p.thumbnail_url)}")`;
+  return h('button', { class: 'card', type: 'button', onclick: () => openProject(p.id), 'aria-label': 'View details: ' + p.title },
+    thumb, p.category_name && h('span', { class: 'muted', text: p.category_name }), h('h3', { text: p.title }),
+    p.short_description && h('p', { class: 'muted', text: p.short_description }),
+    h('div', { class: 'chips' }, (p.technologies || []).map((t) => h('span', { class: 'chip', text: t }))));
+}
+let projTimer;
+async function loadProjects() {
+  const box = $('#projectsBox');
+  box.replaceChildren(h('p', { class: 'muted', text: 'Loading…' }));
+  try {
+    const list = await get('/projects', { q: $('#q').value.trim(), category: $('#cat').value, per_page: 50 });
+    list && list.length ? box.replaceChildren(...list.map(projectCard)) : empty(box, 'No projects found.');
+  } catch { empty(box, 'Projects could not be loaded. Please try again later.'); }
+}
+$('#q').addEventListener('input', () => { clearTimeout(projTimer); projTimer = setTimeout(loadProjects, 300); });
+$('#cat').addEventListener('change', loadProjects);
+
+const dlg = $('#dlg');
+$('#dClose').onclick = () => dlg.close();
+dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); });
+async function openProject(id) {
+  const body = $('#dBody');
+  body.replaceChildren(h('p', { class: 'muted', text: 'Loading…' }));
+  dlg.showModal();
+  try {
+    const p = await get('/projects/' + id);
+    const sec = (t, v) => v ? [h('h4', { text: t }), h('p', { text: v })] : [];
+    body.replaceChildren(
+      p.category_name && h('span', { class: 'muted', text: p.category_name }),
+      h('h3', { id: 'dTitle', text: p.title }),
+      h('div', { class: 'chips' }, (p.technologies || []).map((t) => h('span', { class: 'chip', text: t }))),
+      sec('Overview', p.full_description || p.short_description), sec('Problem', p.problem_statement), sec('Objectives', p.objectives), sec('Main functionality', p.main_functionalities),
+      p.completion_date && h('p', { class: 'muted', text: 'Completed: ' + fmt(p.completion_date) }),
+      p.images && p.images.length ? h('div', { class: 'shots' }, p.images.map((i) => h('img', { src: i.url, alt: i.alt_text || p.title + ' screenshot', loading: 'lazy' }))) : null,
+      h('div', { class: 'cta' }, link('GitHub Repository', p.github_url, 'btn'), link('Live Demo', p.live_demo_url, 'btn primary')));
+  } catch { body.replaceChildren(h('p', { class: 'bad', text: 'Could not load this project.' })); }
+}
+
+const listSection = (box, items, msg, build) => items && items.length ? box.replaceChildren(...items.map(build)) : empty(box, msg);
+
+function renderRest(edu, certs, exp, svc, soc) {
+  listSection($('#eduBox'), edu, 'No education records yet.', (e) => h('div', { class: 'card' },
+    h('h3', { text: e.degree }), h('p', { text: e.institution_name + (e.department ? ' · ' + e.department : '') }),
+    h('p', { class: 'muted', text: [range(e.start_date, e.end_date, e.academic_status === 'in_progress'), e.academic_status === 'in_progress' ? 'In progress' : ''].filter(Boolean).join(' · ') }),
+    e.description && h('p', { text: e.description })));
+  listSection($('#certBox'), certs && certs.data ? certs.data : certs, 'No certificates published yet.', (c) => h('div', { class: 'card' },
+    h('h3', { text: c.certificate_name }), h('p', { text: c.issuing_organization }), c.issue_date && h('p', { class: 'muted', text: fmt(c.issue_date) }),
+    c.description && h('p', { class: 'muted', text: c.description }),
+    h('div', { class: 'cta' }, link('View', c.file_url, 'btn'), link('Verify', c.verification_url, 'btn ghost'))));
+  listSection($('#expBox'), exp, 'No experience records yet.', (x) => h('div', { class: 'card' },
+    h('h3', { text: x.job_title }), h('p', { text: x.organization_name + ' · ' + String(x.employment_type || '').replace('_', ' ') }),
+    h('p', { class: 'muted', text: range(x.start_date, x.end_date, x.is_current) }),
+    x.responsibilities && h('p', { text: x.responsibilities }), x.achievements && h('p', { class: 'muted', text: x.achievements })));
+  listSection($('#svcBox'), svc, 'No services listed yet.', (s) => h('div', { class: 'card' },
+    h('h3', { text: s.service_title }), s.description && h('p', { class: 'muted', text: s.description }),
+    h('div', { class: 'chips' }, (s.technologies || []).map((t) => h('span', { class: 'chip', text: t })))));
+  $('#fSocial').replaceChildren(...(soc || []).map((s) => link(s.platform_name, s.profile_url)).filter(Boolean));
+}
+
+// ---- contact form ----
+const form = $('#form');
+form.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const msg = $('#formMsg'); msg.className = ''; msg.textContent = '';
+  form.querySelectorAll('.err').forEach((x) => (x.textContent = ''));
+  const data = Object.fromEntries(new FormData(form));
+  const errs = {};
+  if ((data.name || '').trim().length < 2) errs.name = 'Please enter your name.';
+  if (!/^\S+@\S+\.\S+$/.test(data.email || '')) errs.email = 'Enter a valid email address.';
+  if ((data.subject || '').trim().length < 3) errs.subject = 'Please enter a subject.';
+  if ((data.message || '').trim().length < 10) errs.message = 'Message must be at least 10 characters.';
+  const show = (er) => Object.entries(er).forEach(([k, v]) => { const el = form.querySelector(`[data-for="${k}"]`); if (el) el.textContent = v; });
+  if (Object.keys(errs).length) return show(errs);
+  const btn = $('#sendBtn'); btn.disabled = true; btn.textContent = 'Sending…';
+  try {
+    if (DEMO) throw new Error('Demo mode: messages are not sent.');
+    if (data.website) { form.reset(); msg.className = 'ok'; msg.textContent = 'Message sent. Thank you!'; return; }
+    try { await addDoc(collection(db, 'messages'), { name: data.name.trim(), email: data.email.trim(), subject: data.subject.trim(), message: data.message.trim(), is_read: false, created_at: serverTimestamp() }); }
+    catch { throw new Error('Could not send your message. Please try again later.'); }
+    form.reset(); msg.className = 'ok'; msg.textContent = 'Message sent. Thank you!';
+  } catch (err) { msg.className = 'bad'; msg.textContent = err.message; }
+  finally { btn.disabled = false; btn.textContent = 'Send Message'; }
+});
+
+// ---- init ----
+(async function init() {
+  const [profile, settings, skills, cats, edu, certs, exp, svc, soc] = await Promise.all(
+    ['/profile', '/settings', '/skills', '/project-categories', '/education', '/certificates', '/experience', '/services', '/social-links'].map((p) => safeGet(p)));
+  renderProfile(profile); renderSettings(settings, profile); renderSkills(skills);
+  (cats || []).forEach((c) => $('#cat').append(h('option', { value: c.id, text: c.category_name })));
+  renderRest(edu, certs, exp, svc, soc);
+  loadProjects();
+  if ('IntersectionObserver' in window) {
+    const io = new IntersectionObserver((en) => en.forEach((x) => { if (x.isIntersecting) { x.target.classList.add('in'); io.unobserve(x.target); } }), { threshold: 0.08 });
+    document.querySelectorAll('section.wrap').forEach((s) => { s.classList.add('reveal'); io.observe(s); });
+  }
+})();

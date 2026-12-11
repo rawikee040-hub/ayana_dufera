@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Admin Dashboard</title>
+<link rel="stylesheet" href="admin.css">
+</head>
+<body>
+<section id="login" class="login" hidden>
+  <form id="loginForm" class="panel" novalidate>
+    <h1>Admin Login</h1>
+    <label>Email<input name="username" type="email" autocomplete="username" required></label>
+    <label>Password<input name="password" type="password" autocomplete="current-password" required></label>
+    <button class="btn primary" type="submit">Log in</button>
+    <p id="loginMsg" class="bad" role="alert"></p>
+  </form>
+</section>
+
+<div id="app" class="app" hidden>
+  <aside class="side"><strong class="logo">Dashboard</strong><nav id="nav"></nav>
+    <button id="logout" class="btn">Log out</button></aside>
+  <main id="view" tabindex="-1"></main>
+</div>
+
+<dialog id="dlg"><div class="dlg-in"><button id="dClose" class="btn x" aria-label="Close">&times;</button><div id="dBody"></div></div></dialog>
+<div id="toast" role="status" aria-live="polite"></div>
+<script type="module" src="admin.js"></script>
+</body>
+</html>
