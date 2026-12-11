@@ -1,10 +1,10 @@
 // Interface translations (English / Afaan Oromoo / Amharic). Your own content (bio, projects...) stays as you typed it.
 const T = {
   om: { n_home: 'Mana', n_about: "Waa'ee Koo", n_skills: 'Dandeettii', n_projects: 'Pirojektoota', n_education: 'Barnoota', n_certificates: 'Ragaalee', n_experience: 'Muuxannoo', n_services: 'Tajaajila', n_testimonials: "Ragaa Ba'umsaa", n_blog: 'Barruulee', n_contact: 'Na Qunnami',
-    h_about: "Waa'ee Koo", h_skills: 'Dandeettii Teeknikaa', b_view: 'Pirojektoota Ilaali', b_cv: 'CV Buufadhu', b_contact: 'Na Qunnami',
+    h_about: "Waa'ee Koo", h_skills: 'Dandeettii Teeknikaa', b_view: 'Pirojektoota Ilaali', b_hire: 'Na Qacaraa', b_cv: 'CV Buufadhu', b_contact: 'Na Qunnami',
     f_name: 'Maqaa guutuu', f_email: 'Teessoo imeelii', f_subject: 'Mata duree', f_msg: 'Ergaa', f_send: 'Ergaa Ergi', ph_search: 'Maqaa, meeshaa ykn ramaddii barbaadi', all_cat: 'Ramaddii hunda' },
   am: { n_home: 'መነሻ', n_about: 'ስለ እኔ', n_skills: 'ክህሎቶች', n_projects: 'ፕሮጀክቶች', n_education: 'ትምህርት', n_certificates: 'ሰርተፊኬቶች', n_experience: 'ልምድ', n_services: 'አገልግሎቶች', n_testimonials: 'ምስክርነቶች', n_blog: 'ብሎግ', n_contact: 'አግኙኝ',
-    h_about: 'ስለ እኔ', h_skills: 'የቴክኒክ ክህሎቶች', b_view: 'ፕሮጀክቶችን ይመልከቱ', b_cv: 'CV ያውርዱ', b_contact: 'ያግኙኝ',
+    h_about: 'ስለ እኔ', h_skills: 'የቴክኒክ ክህሎቶች', b_view: 'ፕሮጀክቶችን ይመልከቱ', b_hire: 'ቅጠሩኝ', b_resume: 'ሪዙሜ (ለህትመት)', b_cv: 'CV ያውርዱ', b_contact: 'ያግኙኝ',
     f_name: 'ሙሉ ስም', f_email: 'ኢሜይል አድራሻ', f_subject: 'ርዕስ', f_msg: 'መልዕክት', f_send: 'መልዕክት ላክ', ph_search: 'በርዕስ፣ በመሣሪያ ወይም በምድብ ይፈልጉ', all_cat: 'ሁሉም ምድቦች' },
 };
 const els = [...document.querySelectorAll('[data-i18n]')], phs = [...document.querySelectorAll('[data-i18n-ph]')];

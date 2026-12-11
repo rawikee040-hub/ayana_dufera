@@ -89,11 +89,38 @@ $('#links').addEventListener('click', () => { $('#links').classList.remove('open
 $('#year').textContent = new Date().getFullYear();
 
 // ---- renderers ----
+// Typing animation for the title line. Use | to type several titles one after another, e.g. "Web Developer | Problem Solver".
+function typeTitle(el, text) {
+  const phrases = text.split('|').map((s) => s.trim()).filter(Boolean);
+  if (!phrases.length) { el.textContent = ''; return; }
+  el.textContent = ''; el.setAttribute('aria-label', phrases.join(', ')); el.style.minHeight = '1.6em';
+  const span = h('span', { 'aria-hidden': 'true' }), caret = h('span', { class: 'caret', 'aria-hidden': 'true' }); el.append(span, caret);
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) { span.textContent = phrases.join(' · '); caret.remove(); return; }
+  let pi = 0, ci = 0, del = false;
+  const step = () => {
+    const w = phrases[pi]; ci += del ? -1 : 1; span.textContent = w.slice(0, ci); let d = del ? 35 : 75;
+    if (!del && ci === w.length) { if (phrases.length === 1) { setTimeout(() => caret.remove(), 2500); return; } d = 1700; del = true; }
+    else if (del && ci === 0) { del = false; pi = (pi + 1) % phrases.length; d = 350; }
+    setTimeout(step, d);
+  };
+  step();
+}
+let hireUrl = null, chatUrl = null;
+function applyHire() { const u = hireUrl || chatUrl, b = $('#hireBtn'); if (u) { b.href = u; b.target = '_blank'; b.rel = 'noopener noreferrer'; } }
+function renderStats(c) {
+  const map = { st_projects: c.projects, st_skills: c.skills, st_certs: c.certs, st_exp: c.exp }; let any = false;
+  Object.entries(map).forEach(([id, n]) => { const el = $('#' + id); if (n > 0) { any = true; el.hidden = false; el.querySelector('b').dataset.n = n; } });
+  if (!any) return; const sec = $('#stats'); sec.hidden = false;
+  const run = () => sec.querySelectorAll('b').forEach((b) => { const to = +b.dataset.n, t0 = performance.now(); const tick = (t) => { const k = Math.min(1, (t - t0) / 1200); b.textContent = Math.round(to * (1 - Math.pow(1 - k, 3))); if (k < 1) requestAnimationFrame(tick); }; requestAnimationFrame(tick); });
+  if ('IntersectionObserver' in window) { const io = new IntersectionObserver((e) => { if (e[0].isIntersecting) { io.disconnect(); run(); } }); io.observe(sec); } else sec.querySelectorAll('b').forEach((b) => (b.textContent = b.dataset.n));
+}
 function renderProfile(p) {
   if (!p) { $('#hName').textContent = 'Welcome'; empty($('#aboutBox'), 'Profile information is not available right now.'); return; }
   $('#hName').textContent = p.full_name;
-  $('#hTitle').textContent = p.professional_title || '';
+  typeTitle($('#hTitle'), p.professional_title || '');
   $('#hTag').textContent = p.tagline || '';
+  if (p.open_to_work) { const o = $('#hOpen'); o.querySelector('span').textContent = p.availability_text || 'Open to work'; o.hidden = false; }
+  hireUrl = safe(p.hire_url); applyHire();
   document.title = p.full_name + (p.professional_title ? ' | ' + p.professional_title : '');
   try { const ld = document.createElement('script'); ld.type = 'application/ld+json'; ld.textContent = JSON.stringify({ '@context': 'https://schema.org', '@type': 'Person', name: p.full_name, jobTitle: p.professional_title || undefined, description: p.tagline || undefined, url: location.origin + location.pathname, sameAs: [p.github_url, p.linkedin_url].filter((u) => safe(u)) }); document.head.append(ld); } catch {}
   if (p.cover_image_url) { const cv = $('#cover'); cv.style.setProperty('--cover', `url("${encodeURI(p.cover_image_url)}")`); cv.style.setProperty('--pos', p.cover_position ? 'center ' + p.cover_position : 'center 35%'); cv.classList.add('on'); adaptCoverText(p.cover_image_url); $('#home').classList.add('has-cover'); if (/banner/i.test(p.cover_style || '')) $('#home').classList.add('fb'); }
@@ -181,8 +208,33 @@ async function openProject(id) {
       p.completion_date && h('p', { class: 'muted', text: 'Completed: ' + fmt(p.completion_date) }),
       p.images && p.images.length ? h('div', { class: 'shots' }, p.images.map((i) => h('img', { src: i.url, alt: i.alt_text || p.title + ' screenshot', loading: 'lazy' }))) : null,
       h('div', { class: 'cta' }, link('GitHub Repository', p.github_url, 'btn'), link('Live Demo', p.live_demo_url, 'btn primary')));
+    const imgs = [...body.querySelectorAll('.shots img')];
+    imgs.forEach((im, i) => { im.tabIndex = 0; im.title = 'Tap to enlarge'; im.onclick = () => openLb(imgs.map((x) => ({ src: x.src, alt: x.alt })), i); im.onkeydown = (e) => { if (e.key === 'Enter') im.click(); }; });
   } catch { body.replaceChildren(h('p', { class: 'bad', text: 'Could not load this project.' })); }
 }
+
+// ---- image gallery (full-screen viewer with next / previous / swipe) ----
+const lb = $('#lb'); let lbList = [], lbI = 0, lbX = 0;
+function showLb(i) {
+  lbI = (i + lbList.length) % lbList.length; const im = lb.querySelector('img');
+  im.src = lbList[lbI].src; im.alt = lbList[lbI].alt || ''; lb.querySelector('.lb-c').textContent = lbList.length > 1 ? (lbI + 1) + ' / ' + lbList.length : '';
+  lb.classList.toggle('single', lbList.length < 2);
+}
+function openLb(list, i) { lbList = list; showLb(i); if (!lb.open) lb.showModal(); }
+lb.querySelector('.lb-x').onclick = () => lb.close();
+lb.querySelector('.lb-p').onclick = () => showLb(lbI - 1);
+lb.querySelector('.lb-n').onclick = () => showLb(lbI + 1);
+lb.addEventListener('click', (e) => { if (e.target === lb) lb.close(); });
+lb.addEventListener('keydown', (e) => { if (e.key === 'ArrowLeft') showLb(lbI - 1); else if (e.key === 'ArrowRight') showLb(lbI + 1); });
+lb.addEventListener('touchstart', (e) => { lbX = e.changedTouches[0].clientX; }, { passive: true });
+lb.addEventListener('touchend', (e) => { const dx = e.changedTouches[0].clientX - lbX; if (Math.abs(dx) > 50 && lbList.length > 1) showLb(lbI + (dx < 0 ? 1 : -1)); }, { passive: true });
+
+// ---- install as app ----
+let installEv = null; const ib = $('#installBtn');
+window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installEv = e; ib.hidden = false; });
+ib.onclick = async () => { if (!installEv) return; installEv.prompt(); try { await installEv.userChoice; } catch {} installEv = null; ib.hidden = true; };
+window.addEventListener('appinstalled', () => { ib.hidden = true; });
+if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 
 const listSection = (box, items, msg, build) => items && items.length ? box.replaceChildren(...items.map(build)) : empty(box, msg);
 
@@ -203,7 +255,7 @@ function renderRest(edu, certs, exp, svc, soc) {
     h('h3', { text: s.service_title }), s.description && h('p', { class: 'muted', text: s.description }),
     h('div', { class: 'chips' }, (s.technologies || []).map((t) => h('span', { class: 'chip', text: t })))));
   const chat = (soc || []).find((s) => /telegram|whatsapp/i.test(s.platform_name) && safe(s.profile_url));
-  if (chat) { const f = $('#fab'); f.href = safe(chat.profile_url); f.target = '_blank'; f.rel = 'noopener noreferrer'; f.textContent = 'Chat on ' + chat.platform_name; }
+  if (chat) { chatUrl = safe(chat.profile_url); applyHire(); const f = $('#fab'); f.href = safe(chat.profile_url); f.target = '_blank'; f.rel = 'noopener noreferrer'; f.textContent = 'Chat on ' + chat.platform_name; }
   $('#fSocial').replaceChildren(...(soc || []).map((s) => link(s.platform_name, s.profile_url)).filter(Boolean));
 }
 
@@ -287,6 +339,7 @@ form.addEventListener('submit', async (e) => {
   (cats || []).forEach((c) => $('#cat').append(h('option', { value: c.id, text: c.category_name })));
   renderRest(edu, certs, exp, svc, soc); renderTestimonials(testi); renderBlog(posts);
   await loadProjects();
+  renderStats({ projects: projectCache ? projectCache.length : 0, skills: (skills || []).length, certs: ((certs && certs.data) || certs || []).length, exp: (exp || []).length });
   const openFromHash = () => { const m = location.hash.match(/^#project-(.+)$/), n = location.hash.match(/^#post-(.+)$/); if (m) openProject(decodeURIComponent(m[1])); else if (n) openPost(decodeURIComponent(n[1])); };
   openFromHash(); window.addEventListener('hashchange', openFromHash);
   if ('IntersectionObserver' in window) {
