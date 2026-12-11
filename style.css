@@ -88,3 +88,8 @@ body{overflow-x:clip}
   .hero.fb .avatar{justify-self:center;margin-left:0;order:0}
   .hero.fb .cover~div:not(.avatar){padding:calc(var(--av) / 2 + 14px) 0 0}
 }
+
+/* default cover style: photo fills the whole top section, round photo smaller */
+.hero:not(.fb) .cover.on{background:linear-gradient(rgba(0,0,0,.3),rgba(0,0,0,.1)),var(--cover) var(--pos,center 35%)/cover no-repeat;background:linear-gradient(to bottom,color-mix(in srgb,var(--bg) 14%,transparent) 0%,color-mix(in srgb,var(--bg) 28%,transparent) 60%,var(--bg) 100%),var(--cover) var(--pos,center 35%)/cover no-repeat}
+.hero.has-cover:not(.fb) .avatar{width:min(170px,55vw);box-shadow:0 0 0 5px var(--bg),0 6px 20px rgba(0,0,0,.35)}
+@media(min-width:861px){.hero.has-cover:not(.fb) .avatar{width:min(260px,30vw)}}
