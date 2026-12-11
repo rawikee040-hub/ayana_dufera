@@ -108,8 +108,8 @@ function renderSettings(s, p) {
   const name = (s && s.site_name) || (p && p.full_name) || 'Portfolio';
   $('#brand').textContent = name; $('#fName').textContent = name; $('#fCopy').textContent = name;
   if (s && s.footer_text) $('#fText').textContent = s.footer_text;
-  if (s && s.meta_description) { document.querySelector('meta[name=description]').content = s.meta_description; document.querySelector('meta[property="og:description"]').content = s.meta_description; }
-  document.querySelector('meta[property="og:title"]').content = document.title;
+  const setMeta = (sel, v) => { const e = document.querySelector(sel); if (e) e.content = v; };
+  if (s && s.meta_description) setMeta('meta[name=description]', s.meta_description);
   let saved = null; try { saved = localStorage.getItem('theme'); } catch {}
   if (!saved && s && (s.default_theme === 'light' || s.default_theme === 'dark')) root.dataset.theme = s.default_theme;
 }
