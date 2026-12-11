@@ -177,6 +177,7 @@ const RES = {
 };
 const IMG = 'image/jpeg,image/png,image/webp';
 const PROFILE = [S('full_name', 'Full name', { req: 1 }), S('professional_title', 'Professional title (use | to type several, e.g. Web Developer | Problem Solver)'), S('tagline', 'Tagline'), S('biography', 'Biography', { t: 'textarea', rows: 5 }),
+  S('tagline_om', 'Tagline in Afaan Oromoo (optional)'), S('tagline_am', 'Tagline in Amharic (optional)'), S('biography_om', 'Biography in Afaan Oromoo (optional)', { t: 'textarea', rows: 4 }), S('biography_am', 'Biography in Amharic (optional)', { t: 'textarea', rows: 4 }),
   S('career_interests', 'Career interests', { t: 'textarea', rows: 2 }), S('professional_goals', 'Professional goals', { t: 'textarea', rows: 2 }), S('current_status', 'Current status'),
   S('email', 'Public email', { t: 'email' }), S('phone', 'Phone'), S('location', 'Location'), S('github_url', 'GitHub URL', { t: 'url' }), S('linkedin_url', 'LinkedIn URL', { t: 'url' }),
   S('profile_image', 'Profile photo (round picture)', { t: 'file', accept: IMG }), S('open_to_work', 'Show the green "Open to work" badge', { t: 'checkbox' }), S('availability_text', 'Badge text (e.g. Open to work, Available for internships)'), S('hire_url', 'Hire me button link (e.g. Calendly or Telegram link). Empty = use my Telegram/WhatsApp or the contact form', { t: 'url' }),
@@ -298,10 +299,11 @@ async function singleView(title, path, fields) {
 
 async function dashboardView() {
   const d = (await api('/admin/dashboard')).data;
+  let cvN = 0; try { const s = await getDoc(doc(db, 'stats', 'cv')); cvN = s.exists() ? s.data().cv_downloads || 0 : 0; } catch {}
   const stat = (n, t, sub) => h('div', { class: 'stat' }, h('b', { text: n }), t, sub && h('div', { class: 'muted', text: sub }));
   render(h('h2', { text: 'Overview' }), h('div', { class: 'stats' },
     stat(d.total_projects, 'Projects', d.published_projects + ' published'), stat(d.total_skills, 'Skills'), stat(d.total_certificates, 'Certificates'),
-    stat(d.total_education, 'Education records'), stat(d.total_experience, 'Experience records'), stat(d.total_messages, 'Messages', d.unread_messages + ' unread')),
+    stat(d.total_education, 'Education records'), stat(d.total_experience, 'Experience records'), stat(d.total_messages, 'Messages', d.unread_messages + ' unread'), stat(cvN, 'CV downloads')),
     h('div', { class: 'box' }, h('h3', { text: 'Recent messages' }), d.recent_messages.length ? d.recent_messages.map((m) =>
       h('p', {}, h('a', { href: '#/messages' }, (m.is_read ? '' : '● ') + m.subject), h('span', { class: 'muted', text: ' — ' + m.sender_name + ', ' + m.created_at }))) : h('p', { class: 'muted', text: 'No messages yet.' })));
 }

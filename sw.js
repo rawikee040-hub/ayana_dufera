@@ -1,6 +1,6 @@
 // Service worker: lets the portfolio open from the home screen and show its pages offline.
 // Network first (so updates appear right away), cache as a fallback. The admin pages are never cached.
-const CACHE = 'portfolio-v1';
+const CACHE = 'portfolio-v3';
 const SHELL = ['./', 'index.html', 'style.css', 'app.js', 'fb.js', 'firebase-config.js', 'i18n.js', 'resume.html', 'resume.js', 'icon-192.png'];
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', (e) => { e.waitUntil(caches.keys().then((k) => Promise.all(k.filter((n) => n !== CACHE).map((n) => caches.delete(n)))).then(() => self.clients.claim())); });

@@ -17,6 +17,7 @@ export function setLang(l) {
   phs.forEach((el) => (el.placeholder = t[el.dataset.i18nPh] || el._en));
   document.documentElement.lang = T[l] ? l : 'en';
   try { localStorage.setItem('lang', l); } catch {}
+  document.dispatchEvent(new CustomEvent('langchange', { detail: l }));
 }
 const sel = document.querySelector('#langSel');
 let saved = 'en'; try { saved = localStorage.getItem('lang') || 'en'; } catch {}

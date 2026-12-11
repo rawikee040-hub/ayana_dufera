@@ -19,6 +19,13 @@ service cloud.firestore {
     match /services/{id}     { allow read: if visible() || isAdmin(); allow write: if isAdmin(); }
     match /socialLinks/{id}  { allow read: if visible() || isAdmin(); allow write: if isAdmin(); }
 
+    // CV download counter: anyone may add exactly +1; only the admin can read it.
+    match /stats/{id} {
+      allow read: if isAdmin();
+      allow write: if isAdmin() || (request.resource.data.keys().hasOnly(['cv_downloads']) && request.resource.data.cv_downloads is int
+        && (resource == null ? request.resource.data.cv_downloads == 1 : request.resource.data.cv_downloads == resource.data.cv_downloads + 1));
+    }
+
     // Visitors may only CREATE a well-formed message. Only the admin can read, change or delete.
     match /messages/{id} {
       allow create: if request.resource.data.keys().hasOnly(['name', 'email', 'subject', 'message', 'is_read', 'created_at'])

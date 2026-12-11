@@ -3,7 +3,7 @@
 import { db, fs } from './fb.js';
 import * as cfg from './firebase-config.js';
 import './i18n.js';
-const { collection, getDocs, getDoc, doc, query, where, addDoc, serverTimestamp } = fs;
+const { collection, getDocs, getDoc, doc, query, where, addDoc, serverTimestamp, setDoc, increment } = fs;
 // Visitor statistics (Google Analytics via Firebase). View them in Firebase console > Analytics.
 if (!new URLSearchParams(location.search).has('demo') && !['localhost', '127.0.0.1'].includes(location.hostname)) {
   import('https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js').then(async (A) => {
@@ -106,6 +106,31 @@ function typeTitle(el, text) {
   step();
 }
 let hireUrl = null, chatUrl = null;
+// Latest public GitHub repos (no database needed). Hidden if there is no GitHub username or the request fails.
+async function loadGithub(url) {
+  const m = (url || '').match(/github\.com\/([A-Za-z0-9-]+)\/?$/); if (!m || DEMO) return;
+  try {
+    const key = 'gh:' + m[1]; let list; try { const c = JSON.parse(sessionStorage.getItem(key)); if (c) list = c; } catch {}
+    if (!list) { const r = await fetch(`https://api.github.com/users/${m[1]}/repos?sort=updated&per_page=30`); if (!r.ok) return; list = await r.json(); try { sessionStorage.setItem(key, JSON.stringify(list)); } catch {} }
+    const repos = list.filter((x) => !x.fork).slice(0, 6); if (!repos.length) return;
+    $('#ghBox').replaceChildren(...repos.map((x) => h('a', { class: 'card', href: x.html_url, target: '_blank', rel: 'noopener noreferrer' },
+      h('h3', { text: x.name }), x.description && h('p', { class: 'muted', text: x.description }),
+      h('div', { class: 'chips' }, [x.language, x.stargazers_count ? '★ ' + x.stargazers_count : ''].filter(Boolean).map((t) => h('span', { class: 'chip', text: t }))))));
+    $('#github').hidden = false;
+  } catch {}
+}
+let profileData = null;
+// Translated content: fill tagline_om / tagline_am / biography_om / biography_am in Admin > Profile (falls back to English).
+const tr = (k) => { const l = document.documentElement.lang; return (profileData && profileData[k + '_' + l]) || (profileData && profileData[k]) || ''; };
+function applyContentLang() { if (!profileData) return; const t = $('#hTag'), b = $('#bioP'); if (t) t.textContent = tr('tagline'); if (b) b.textContent = tr('biography'); }
+document.addEventListener('langchange', applyContentLang);
+// Scroll-spy: highlight the menu link of the section being read.
+(function spy() {
+  if (!('IntersectionObserver' in window)) return;
+  const links = [...document.querySelectorAll('#links a')], map = new Map(links.map((a) => [a.getAttribute('href').slice(1), a]));
+  const io = new IntersectionObserver((en) => en.forEach((x) => { if (x.isIntersecting) { links.forEach((a) => a.removeAttribute('aria-current')); const a = map.get(x.target.id); if (a) a.setAttribute('aria-current', 'true'); } }), { rootMargin: '-40% 0px -55% 0px' });
+  map.forEach((_, id) => { const s = document.getElementById(id); if (s) io.observe(s); });
+})();
 function applyHire() { const u = hireUrl || chatUrl, b = $('#hireBtn'); if (u) { b.href = u; b.target = '_blank'; b.rel = 'noopener noreferrer'; } }
 function renderStats(c) {
   const map = { st_projects: c.projects, st_skills: c.skills, st_certs: c.certs, st_exp: c.exp }; let any = false;
@@ -119,6 +144,7 @@ function renderProfile(p) {
   $('#hName').textContent = p.full_name;
   typeTitle($('#hTitle'), p.professional_title || '');
   $('#hTag').textContent = p.tagline || '';
+  profileData = p;
   if (p.open_to_work) { const o = $('#hOpen'); o.querySelector('span').textContent = p.availability_text || 'Open to work'; o.hidden = false; }
   hireUrl = safe(p.hire_url); applyHire();
   document.title = p.full_name + (p.professional_title ? ' | ' + p.professional_title : '');
@@ -126,14 +152,18 @@ function renderProfile(p) {
   if (p.cover_image_url) { const cv = $('#cover'); cv.style.setProperty('--cover', `url("${encodeURI(p.cover_image_url)}")`); cv.style.setProperty('--pos', p.cover_position ? 'center ' + p.cover_position : 'center 35%'); cv.classList.add('on'); adaptCoverText(p.cover_image_url); $('#home').classList.add('has-cover'); if (/banner/i.test(p.cover_style || '')) $('#home').classList.add('fb'); }
   const av = $('#avatar');
   if (p.profile_image_url) av.style.backgroundImage = `url("${encodeURI(p.profile_image_url)}")`; else av.textContent = p.full_name.split(/\s+/).map((w) => w[0]).slice(0, 2).join('').toUpperCase();
-  if (p.cv_available) { const b = $('#cvBtn'); b.href = p.cv_url; b.hidden = false; }
+  if (p.cv_available) { const b = $('#cvBtn'); b.href = p.cv_url; b.hidden = false;
+    // Count CV downloads (shown in Admin > Overview). Fails silently.
+    if (!DEMO) b.addEventListener('click', () => { try { setDoc(doc(db, 'stats', 'cv'), { cv_downloads: increment(1) }, { merge: true }).catch(() => {}); } catch {} }); }
+  loadGithub(p.github_url);
   const soc = [link('GitHub', p.github_url), link('LinkedIn', p.linkedin_url)].filter(Boolean);
   $('#hSocial').replaceChildren(...soc);
 
   const about = [];
-  if (p.biography) about.push(h('p', { text: p.biography }));
+  if (p.biography) about.push(h('p', { id: 'bioP', text: p.biography }));
   [['Career interests', p.career_interests], ['Professional goals', p.professional_goals], ['Current status', p.current_status], ['Location', p.location]]
     .forEach(([t, v]) => { if (v) about.push(h('h3', { text: t }), h('p', { text: v })); });
+  applyContentLang();
   about.length ? $('#aboutBox').replaceChildren(...about) : empty($('#aboutBox'), 'No information added yet.');
 
   const info = [];
