@@ -16,10 +16,12 @@ function h(tag, attrs = {}, ...kids) {
   kids.flat().forEach((c) => { if (c != null && c !== false) e.append(c.nodeType ? c : document.createTextNode(c)); });
   return e;
 }
+// keep stray `false`/null values from being printed as text
+const _rc = Element.prototype.replaceChildren; Element.prototype.replaceChildren = function (...a) { return _rc.apply(this, a.filter((x) => x !== false && x != null)); };
 function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('show'), 2800); }
 
 // ---- Firestore-backed data layer (same call shapes the dashboard UI uses) ----
-const COL = { skills: 'skills', projects: 'projects', 'project-categories': 'categories', education: 'education', certificates: 'certificates', experience: 'experience', services: 'services', 'social-links': 'socialLinks', testimonials: 'testimonials' };
+const COL = { skills: 'skills', projects: 'projects', 'project-categories': 'categories', education: 'education', certificates: 'certificates', experience: 'experience', services: 'services', 'social-links': 'socialLinks', testimonials: 'testimonials', posts: 'posts' };
 const out = (data, meta) => ({ success: true, data, meta });
 const fail = (msg, errors = {}) => Object.assign(new Error(msg), { errors });
 const iso = (v) => (v && v.toDate ? v.toDate().toLocaleString() : v);
@@ -164,6 +166,9 @@ const RES = {
   services: { label: 'Services', one: 'service', cols: ['service_title', 'display_order', 'status'], status: STATUS_AI, fields: [
     S('service_title', 'Title', { req: 1 }), S('description', 'Description', { t: 'textarea', rows: 3 }), S('technologies', 'Technologies (comma separated)'), S('icon', 'Icon (optional)'),
     S('display_order', 'Display order', { t: 'number' }), S('status', 'Status', { t: 'select', opts: STATUS_AI })] },
+  posts: { label: 'Blog', one: 'article', cols: ['title', 'published_date', 'status'], status: STATUS_DP, fields: [
+    S('title', 'Title', { req: 1 }), S('summary', 'Short summary (shown on the card)', { t: 'textarea', rows: 2 }), S('content', 'Article text (blank line = new paragraph)', { t: 'textarea', rows: 12, req: 1 }),
+    S('tags', 'Tags (comma separated)'), S('published_date', 'Date', { t: 'date' }), S('status', 'Status', { t: 'select', opts: STATUS_DP })] },
   testimonials: { label: 'Testimonials', one: 'testimonial', cols: ['author_name', 'author_role', 'display_order', 'status'], status: STATUS_AI, fields: [
     S('author_name', 'Name', { req: 1 }), S('author_role', 'Role / company'), S('quote', 'Testimonial', { t: 'textarea', rows: 4, req: 1 }),
     S('display_order', 'Display order', { t: 'number' }), S('status', 'Status', { t: 'select', opts: STATUS_AI })] },
@@ -338,12 +343,23 @@ function accountView() {
     try { await api('/admin/change-password', { method: 'POST', body: Object.fromEntries(new FormData(form)) }); form.reset(); showErrors(form, {}); toast('Password updated'); }
     catch (er) { showErrors(form, er); toast(er.message); } finally { btn.disabled = false; }
   };
-  render(h('h2', { text: 'Account' }), h('div', { class: 'box' }, form));
+  const bk = h('button', { class: 'btn', type: 'button', text: 'Download backup (.json)' });
+  bk.onclick = async () => {
+    bk.disabled = true; bk.textContent = 'Preparing…';
+    try {
+      const names = ['profile', 'settings', 'categories', 'skills', 'projects', 'education', 'certificates', 'experience', 'services', 'testimonials', 'posts', 'socialLinks', 'messages'], dump = {};
+      for (const n of names) dump[n] = await all(n);
+      const txt = JSON.stringify(dump, function (k, v) { const o = this[k]; return o && typeof o.toDate === 'function' ? o.toDate().toISOString() : v; }, 2);
+      const a = h('a', { href: URL.createObjectURL(new Blob([txt], { type: 'application/json' })), download: 'portfolio-backup-' + new Date().toISOString().slice(0, 10) + '.json' });
+      document.body.append(a); a.click(); a.remove(); toast('Backup downloaded');
+    } catch (er) { toast('Backup failed: ' + er.message); } finally { bk.disabled = false; bk.textContent = 'Download backup (.json)'; }
+  };
+  render(h('h2', { text: 'Account' }), h('div', { class: 'box' }, form), h('div', { class: 'box' }, h('h3', { text: 'Backup' }), h('p', { class: 'muted', text: 'Saves all your portfolio data (profile, projects, messages…) to a file on your phone. Do this once a month.' }), bk));
 }
 
 // ---- routing & auth ----
 const PAGES = [['dashboard', 'Overview'], ['profile', 'Profile'], ['skills', 'Skills'], ['projects', 'Projects'], ['project-categories', 'Categories'], ['education', 'Education'],
-  ['certificates', 'Certificates'], ['experience', 'Experience'], ['services', 'Services'], ['testimonials', 'Testimonials'], ['social-links', 'Social Links'], ['messages', 'Messages'], ['settings', 'Settings'], ['account', 'Account']];
+  ['certificates', 'Certificates'], ['experience', 'Experience'], ['services', 'Services'], ['testimonials', 'Testimonials'], ['posts', 'Blog'], ['social-links', 'Social Links'], ['messages', 'Messages'], ['settings', 'Settings'], ['account', 'Account']];
 $('#nav').replaceChildren(...PAGES.map(([k, t]) => h('a', { href: '#/' + k, 'data-k': k, text: t })));
 
 async function unreadBadge() {

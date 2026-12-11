@@ -59,3 +59,12 @@ dialog::backdrop{background:rgba(0,0,0,.65)}.dlg-in{padding:24px;position:relati
 @keyframes rise{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
 @media(prefers-reduced-motion:reduce){.bar-fill{width:var(--w)!important;transition:none}.reveal.in .grid>*,.reveal.in .timeline>*{animation:none}}
 @media print{.nav,#themeBtn,.lang,.toolbar,form{display:none!important}.reveal{opacity:1!important;transform:none!important}}
+
+.lang{max-width:120px;font-size:.8rem;text-overflow:ellipsis}
+@media(max-width:420px){.lang{max-width:104px;padding:0 4px}}
+
+.fab{position:fixed;right:16px;bottom:16px;z-index:40;background:linear-gradient(135deg,var(--accent),var(--accent2));color:#fff;text-decoration:none;font-weight:600;padding:12px 18px;border-radius:99px;box-shadow:0 6px 20px rgba(0,0,0,.35);border:0;font:inherit;font-weight:600;cursor:pointer}
+.fab.top{right:16px;bottom:72px;width:44px;height:44px;padding:0;font-size:1.2rem;background:var(--bg2);color:var(--text);border:1px solid var(--line)}
+.fab[hidden]{display:none}
+.badge-feat{align-self:flex-start;font-size:.75rem;font-weight:700;padding:2px 10px;border-radius:99px;background:linear-gradient(135deg,var(--accent),var(--accent2));color:#fff}
+#dBody p{white-space:pre-line}

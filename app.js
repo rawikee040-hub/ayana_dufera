@@ -4,6 +4,15 @@ import { db, fs } from './fb.js';
 import * as cfg from './firebase-config.js';
 import './i18n.js';
 const { collection, getDocs, getDoc, doc, query, where, addDoc, serverTimestamp } = fs;
+// Visitor statistics (Google Analytics via Firebase). View them in Firebase console > Analytics.
+if (!new URLSearchParams(location.search).has('demo') && !['localhost', '127.0.0.1'].includes(location.hostname)) {
+  import('https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js').then(async (A) => {
+    const an = await import('https://www.gstatic.com/firebasejs/10.14.1/firebase-analytics.js');
+    if (!(await an.isSupported())) return;
+    const a = A.initializeApp({ ...cfg.firebaseConfig, measurementId: cfg.measurementId || 'G-BKVVE7DYWX' }, 'analytics');
+    an.getAnalytics(a);
+  }).catch(() => {});
+}
 const DEMO = new URLSearchParams(location.search).has('demo');   // ?demo=1 previews the layout with sample data
 const $ = (s) => document.querySelector(s);
 
@@ -37,11 +46,12 @@ const demo = {
   '/experience': [{ organization_name: 'Sample Organization', job_title: 'Web Developer', employment_type: 'internship', start_date: '2025-01-01', is_current: true, responsibilities: 'Built and maintained web features.' }],
   '/services': [{ service_title: 'Website Development', description: 'Responsive, fast websites.', technologies: ['HTML', 'CSS', 'JS'] }, { service_title: 'Database Design', description: 'Clean relational schemas.', technologies: ['MySQL'] }],
   '/social-links': [{ platform_name: 'GitHub', profile_url: 'https://github.com/' }],
+  '/posts': [{ id: 'p1', title: 'My first article', summary: 'A short summary.', content: 'Full text of the article.\n\nSecond paragraph.', published_date: '2026-01-01', tags: 'web, learning' }],
   '/testimonials': [{ author_name: 'Sample Client', author_role: 'Project Manager', quote: 'Great work, delivered on time and easy to work with.' }],
 };
 
 const PUB = { '/skills': ['skills', 'active'], '/education': ['education', 'published'], '/certificates': ['certificates', 'published'], '/experience': ['experience', 'published'],
-  '/testimonials': ['testimonials', 'active'], '/services': ['services', 'active'], '/social-links': ['socialLinks', 'active'], '/project-categories': ['categories', null] };
+  '/testimonials': ['testimonials', 'active'], '/posts': ['posts', 'published'], '/services': ['services', 'active'], '/social-links': ['socialLinks', 'active'], '/project-categories': ['categories', null] };
 const rows = async (c, status) => (await getDocs(status ? query(collection(db, c), where('status', '==', status)) : collection(db, c))).docs.map((d) => ({ id: d.id, ...d.data() }));
 const str = (v) => String(v || '');
 let projectCache = null;
@@ -63,6 +73,7 @@ async function get(path, params = {}) {
   if (path === '/services') r.forEach((x) => (x.technologies = x.technologies ? str(x.technologies).split(',').map((t) => t.trim()) : []));
   if (path === '/experience') r.sort((a, b) => (b.is_current | 0) - (a.is_current | 0) || str(b.start_date).localeCompare(str(a.start_date)));
   else if (path === '/certificates') r.sort((a, b) => str(b.issue_date).localeCompare(str(a.issue_date)));
+  else if (path === '/posts') r.sort((a, b) => str(b.published_date).localeCompare(str(a.published_date)));
   else if (path === '/skills') r.sort((a, b) => str(a.category).localeCompare(str(b.category)) || (a.display_order | 0) - (b.display_order | 0));
   else if (path === '/project-categories') r.sort((a, b) => str(a.category_name).localeCompare(str(b.category_name)));
   else r.sort((a, b) => (a.display_order | 0) - (b.display_order | 0));
@@ -130,7 +141,7 @@ function projectCard(p) {
   const thumb = h('div', { class: 'thumb' });
   if (p.thumbnail_url) thumb.style.backgroundImage = `url("${encodeURI(p.thumbnail_url)}")`;
   return h('button', { class: 'card', type: 'button', onclick: () => openProject(p.id), 'aria-label': 'View details: ' + p.title },
-    thumb, p.category_name && h('span', { class: 'muted', text: p.category_name }), h('h3', { text: p.title }),
+    thumb, p.featured && h('span', { class: 'badge-feat', text: '★ Featured' }), p.category_name && h('span', { class: 'muted', text: p.category_name }), h('h3', { text: p.title }),
     p.short_description && h('p', { class: 'muted', text: p.short_description }),
     h('div', { class: 'chips' }, (p.technologies || []).map((t) => h('span', { class: 'chip', text: t }))));
 }
@@ -148,7 +159,7 @@ $('#cat').addEventListener('change', loadProjects);
 
 const dlg = $('#dlg');
 $('#dClose').onclick = () => dlg.close();
-dlg.addEventListener('close', () => { if (location.hash.startsWith('#project-')) history.replaceState(null, '', location.pathname + location.search + '#projects'); });
+dlg.addEventListener('close', () => { const hs = location.hash; if (hs.startsWith('#project-')) history.replaceState(null, '', location.pathname + location.search + '#projects'); else if (hs.startsWith('#post-')) history.replaceState(null, '', location.pathname + location.search + '#blog'); });
 dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); });
 async function openProject(id) {
   const body = $('#dBody');
@@ -190,7 +201,26 @@ function renderRest(edu, certs, exp, svc, soc) {
   listSection($('#svcBox'), svc, 'No services listed yet.', (s) => h('div', { class: 'card' },
     h('h3', { text: s.service_title }), s.description && h('p', { class: 'muted', text: s.description }),
     h('div', { class: 'chips' }, (s.technologies || []).map((t) => h('span', { class: 'chip', text: t })))));
+  const chat = (soc || []).find((s) => /telegram|whatsapp/i.test(s.platform_name) && safe(s.profile_url));
+  if (chat) { const f = $('#fab'); f.href = safe(chat.profile_url); f.target = '_blank'; f.rel = 'noopener noreferrer'; f.textContent = 'Chat on ' + chat.platform_name; }
   $('#fSocial').replaceChildren(...(soc || []).map((s) => link(s.platform_name, s.profile_url)).filter(Boolean));
+}
+
+let postsCache = [];
+function renderBlog(list) {
+  const box = $('#blogBox'); postsCache = list || [];
+  if (!postsCache.length) return box.closest('section').remove(), document.querySelector('a[href="#blog"]')?.remove();
+  box.replaceChildren(...postsCache.map((p) => h('button', { class: 'card', type: 'button', onclick: () => openPost(p.id), 'aria-label': 'Read: ' + p.title },
+    p.published_date && h('span', { class: 'muted', text: fmt(p.published_date) }), h('h3', { text: p.title }), p.summary && h('p', { class: 'muted', text: p.summary }),
+    h('div', { class: 'chips' }, String(p.tags || '').split(',').map((t) => t.trim()).filter(Boolean).map((t) => h('span', { class: 'chip', text: t }))))));
+}
+function openPost(id) {
+  const p = postsCache.find((x) => x.id === id); if (!p) return;
+  history.replaceState(null, '', '#post-' + id); if (!dlg.open) dlg.showModal();
+  $('#dBody').replaceChildren(p.published_date && h('span', { class: 'muted', text: fmt(p.published_date) }), h('h3', { id: 'dTitle', text: p.title }),
+    h('div', { class: 'chips' }, String(p.tags || '').split(',').map((t) => t.trim()).filter(Boolean).map((t) => h('span', { class: 'chip', text: t }))),
+    ...String(p.content || p.summary || '').split(/\n{2,}/).map((para) => h('p', { text: para })));
+  $('#dShare').replaceChildren(h('button', { class: 'btn ghost', type: 'button', onclick: async (e) => { const u = location.href; try { if (navigator.share) await navigator.share({ title: p.title, url: u }); else { await navigator.clipboard.writeText(u); e.target.textContent = 'Link copied ✓'; } } catch {} } }, 'Share this article'));
 }
 
 function renderTestimonials(list) {
@@ -199,6 +229,10 @@ function renderTestimonials(list) {
   box.replaceChildren(...list.map((t) => h('figure', { class: 'card quote' }, h('blockquote', { text: '“' + t.quote + '”' }),
     h('figcaption', {}, h('b', { text: t.author_name }), t.author_role && h('span', { class: 'muted', text: ' · ' + t.author_role })))));
 }
+
+const topBtn = $('#toTop');
+topBtn.onclick = () => window.scrollTo({ top: 0, behavior: 'smooth' });
+window.addEventListener('scroll', () => { topBtn.hidden = window.scrollY < 700; }, { passive: true });
 
 // ---- contact form ----
 const form = $('#form');
@@ -228,13 +262,13 @@ form.addEventListener('submit', async (e) => {
 
 // ---- init ----
 (async function init() {
-  const [profile, settings, skills, cats, edu, certs, exp, svc, soc, testi] = await Promise.all(
-    ['/profile', '/settings', '/skills', '/project-categories', '/education', '/certificates', '/experience', '/services', '/social-links', '/testimonials'].map((p) => safeGet(p)));
+  const [profile, settings, skills, cats, edu, certs, exp, svc, soc, testi, posts] = await Promise.all(
+    ['/profile', '/settings', '/skills', '/project-categories', '/education', '/certificates', '/experience', '/services', '/social-links', '/testimonials', '/posts'].map((p) => safeGet(p)));
   renderProfile(profile); renderSettings(settings, profile); renderSkills(skills);
   (cats || []).forEach((c) => $('#cat').append(h('option', { value: c.id, text: c.category_name })));
-  renderRest(edu, certs, exp, svc, soc); renderTestimonials(testi);
+  renderRest(edu, certs, exp, svc, soc); renderTestimonials(testi); renderBlog(posts);
   await loadProjects();
-  const openFromHash = () => { const m = location.hash.match(/^#project-(.+)$/); if (m) openProject(decodeURIComponent(m[1])); };
+  const openFromHash = () => { const m = location.hash.match(/^#project-(.+)$/), n = location.hash.match(/^#post-(.+)$/); if (m) openProject(decodeURIComponent(m[1])); else if (n) openPost(decodeURIComponent(n[1])); };
   openFromHash(); window.addEventListener('hashchange', openFromHash);
   if ('IntersectionObserver' in window) {
     const io = new IntersectionObserver((en) => en.forEach((x) => { if (x.isIntersecting) { x.target.classList.add('in'); io.unobserve(x.target); } }), { threshold: 0.08 });

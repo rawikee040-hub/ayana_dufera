@@ -14,9 +14,9 @@
 <header class="nav"><div class="wrap bar">
   <a class="brand" href="#home" id="brand">Portfolio</a>
   <nav id="links" aria-label="Main">
-    <a href="#home" data-i18n="n_home">Home</a><a href="#about" data-i18n="n_about">About</a><a href="#skills" data-i18n="n_skills">Skills</a><a href="#projects" data-i18n="n_projects">Projects</a><a href="#education" data-i18n="n_education">Education</a><a href="#certificates" data-i18n="n_certificates">Certificates</a><a href="#experience" data-i18n="n_experience">Experience</a><a href="#services" data-i18n="n_services">Services</a><a href="#testimonials" data-i18n="n_testimonials">Testimonials</a><a href="#contact" data-i18n="n_contact">Contact</a>
+    <a href="#home" data-i18n="n_home">Home</a><a href="#about" data-i18n="n_about">About</a><a href="#skills" data-i18n="n_skills">Skills</a><a href="#projects" data-i18n="n_projects">Projects</a><a href="#education" data-i18n="n_education">Education</a><a href="#certificates" data-i18n="n_certificates">Certificates</a><a href="#experience" data-i18n="n_experience">Experience</a><a href="#services" data-i18n="n_services">Services</a><a href="#blog" data-i18n="n_blog">Blog</a><a href="#testimonials" data-i18n="n_testimonials">Testimonials</a><a href="#contact" data-i18n="n_contact">Contact</a>
   </nav>
-  <select id="langSel" class="lang" aria-label="Language"><option value="en">EN</option><option value="om">OM</option><option value="am">አማ</option></select>
+  <select id="langSel" class="lang" aria-label="Language"><option value="en">English</option><option value="om">Afaan Oromoo</option><option value="am">አማርኛ</option></select>
   <button id="themeBtn" class="icon-btn" aria-label="Switch light/dark theme">&#9680;</button>
   <button id="menuBtn" class="icon-btn menu" aria-expanded="false" aria-controls="links" aria-label="Menu">&#9776;</button>
 </div></header>
@@ -55,6 +55,7 @@
 <section id="experience" class="wrap"><h2 data-i18n="n_experience">Experience</h2><div id="expBox" class="timeline"><p class="muted">Loading…</p></div></section>
 <section id="services" class="wrap"><h2 data-i18n="n_services">Services</h2><div id="svcBox" class="grid"><p class="muted">Loading…</p></div></section>
 
+<section id="blog" class="wrap"><h2 data-i18n="n_blog">Blog</h2><div id="blogBox" class="grid"><p class="muted">Loading…</p></div></section>
 <section id="testimonials" class="wrap"><h2 data-i18n="n_testimonials">Testimonials</h2><div id="testiBox" class="grid"><p class="muted">Loading…</p></div></section>
 
 <section id="contact" class="wrap"><h2 data-i18n="n_contact">Contact</h2>
@@ -80,6 +81,8 @@
   <p class="muted copy">&copy; <span id="year"></span> <span id="fCopy"></span>. All rights reserved. <a href="#home">Back to top &uarr;</a></p>
 </div></footer>
 
+<a id="fab" class="fab" href="#contact" aria-label="Chat with me">Chat with me</a>
+<button id="toTop" class="fab top" type="button" aria-label="Back to top" hidden>&uarr;</button>
 <dialog id="dlg" aria-labelledby="dTitle"><div class="dlg-in"><button class="icon-btn close" id="dClose" aria-label="Close">&times;</button><div id="dBody"></div><p id="dShare"></p></div></dialog>
 <script type="module" src="app.js"></script>
 </body>
