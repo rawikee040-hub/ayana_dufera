@@ -55,7 +55,7 @@ const demo = {
 };
 
 const PUB = { '/skills': ['skills', 'active'], '/education': ['education', 'published'], '/certificates': ['certificates', 'published'], '/experience': ['experience', 'published'],
-  '/testimonials': ['testimonials', 'active'], '/posts': ['posts', 'published'], '/services': ['services', 'active'], '/social-links': ['socialLinks', 'active'], '/project-categories': ['categories', null] };
+  '/testimonials': ['testimonials', 'active'], '/posts': ['posts', 'published'], '/services': ['services', 'active'], '/social-links': ['socialLinks', 'active'], '/gallery': ['gallery', 'active'], '/project-categories': ['categories', null] };
 const rows = async (c, status) => (await getDocs(status ? query(collection(db, c), where('status', '==', status)) : collection(db, c))).docs.map((d) => ({ id: d.id, ...d.data() }));
 const str = (v) => String(v || '');
 let projectCache = null;
@@ -372,6 +372,69 @@ const topBtn = $('#toTop');
 topBtn.onclick = () => window.scrollTo({ top: 0, behavior: 'smooth' });
 window.addEventListener('scroll', () => { topBtn.hidden = window.scrollY < 700; }, { passive: true });
 
+// ---- gallery (photos + short videos) ----
+// Photo: uploaded in Admin (stored in the database) or a file/address. Video: YouTube link (plays inside the site), a video file in your repo, or any other link (opens in a new tab).
+const YT = /(?:youtu\.be\/|youtube\.com\/(?:watch\?(?:[^#]*&)?v=|shorts\/|embed\/|live\/))([\w-]{11})/;
+function galMedia(it) {
+  const v = it.video_url ? safe(it.video_url) : null, p = it.photo_url || (it.photo_path ? safe(it.photo_path) : '') || '';
+  if (it.media_type === 'video' && v) {
+    const m = v.match(YT);
+    if (m) return { kind: 'yt', id: m[1], src: v, thumb: p || `https://i.ytimg.com/vi/${m[1]}/hqdefault.jpg` };
+    if (/\.(mp4|webm|mov|m4v)([?#]|$)/i.test(v)) return { kind: 'file', src: v, thumb: p };
+    return { kind: 'ext', src: v, thumb: p };
+  }
+  return p ? { kind: 'photo', src: p, thumb: p } : null;
+}
+let galItems = [], galCur = [], galFilter = 'all', galShown = 12, gvI = 0;
+const gv = $('#gv'), gvStage = $('#gvStage');
+function renderGallery(list) {
+  galItems = (list || []).map((it) => ({ it, m: galMedia(it) })).filter((x) => x.m)
+    .sort((a, b) => (a.it.display_order | 0) - (b.it.display_order | 0) || (b.it.created_at | 0) - (a.it.created_at | 0));
+  if (!galItems.length) { $('#gallery').remove(); document.querySelector('a[href="#gallery"]')?.remove(); return; }
+  drawGallery();
+}
+function drawGallery() {
+  if (!$('#gallery')) return;
+  const hasP = galItems.some((x) => x.m.kind === 'photo'), hasV = galItems.some((x) => x.m.kind !== 'photo'), tabs = $('#gTabs');
+  tabs.replaceChildren();
+  if (hasP && hasV) [['all', 'g_all'], ['photo', 'g_photos'], ['video', 'g_videos']].forEach(([k, t]) => tabs.append(h('button', { class: 'chip-btn' + (galFilter === k ? ' on' : ''), type: 'button', 'aria-pressed': String(galFilter === k), onclick: () => { galFilter = k; galShown = 12; drawGallery(); } }, tx(t))));
+  else galFilter = 'all';
+  galCur = galItems.filter((x) => galFilter === 'all' || (galFilter === 'photo') === (x.m.kind === 'photo'));
+  $('#galBox').replaceChildren(...galCur.slice(0, galShown).map(galTile));
+  $('#galMore').hidden = galCur.length <= galShown;
+}
+function galTile(x) {
+  const { it, m } = x, title = loc(it, 'title');
+  const media = m.thumb ? h('img', { src: m.thumb, alt: title || loc(it, 'caption') || '', loading: 'lazy', decoding: 'async' })
+    : m.kind === 'file' ? h('video', { src: m.src + '#t=0.5', preload: 'metadata', muted: '', playsinline: '', 'aria-hidden': 'true' }) : h('span', { class: 'g-ph' });
+  const kids = [media, m.kind !== 'photo' && h('span', { class: 'g-play', 'aria-hidden': 'true', text: '▶' }), title && h('span', { class: 'g-cap', text: title })];
+  if (m.kind === 'ext') return h('a', { class: 'g-tile', href: m.src, target: '_blank', rel: 'noopener noreferrer', 'aria-label': title || tx('g_videos') }, kids);
+  return h('button', { class: 'g-tile', type: 'button', 'aria-label': title || tx('n_gallery'), onclick: () => openGv(galCur.indexOf(x)) }, kids);
+}
+$('#galMore').onclick = () => { galShown += 12; drawGallery(); };
+document.addEventListener('langchange', () => { if (galItems.length) drawGallery(); });
+function showGv(i) {
+  if (!galCur.length) return;
+  gvI = (i + galCur.length) % galCur.length;
+  const { it, m } = galCur[gvI], t = loc(it, 'title'), c = loc(it, 'caption'); let el;
+  if (m.kind === 'photo') el = h('img', { src: m.src, alt: t || '' });
+  else if (m.kind === 'yt') el = h('iframe', { src: `https://www.youtube-nocookie.com/embed/${m.id}?autoplay=1&rel=0&playsinline=1`, allow: 'autoplay; encrypted-media; picture-in-picture; fullscreen', allowfullscreen: '', title: t || 'Video' });
+  else el = h('video', { src: m.src, controls: '', autoplay: '', playsinline: '', poster: m.thumb || null });
+  gvStage.replaceChildren(el, (t || c) ? h('div', { class: 'gv-cap' }, t && h('b', { text: t }), c && h('p', { text: c })) : null);
+  gv.querySelector('.lb-c').textContent = galCur.length > 1 ? (gvI + 1) + ' / ' + galCur.length : '';
+  gv.classList.toggle('single', galCur.length < 2);
+}
+function openGv(i) { showGv(i); if (!gv.open) gv.showModal(); }
+gv.querySelector('.lb-x').onclick = () => gv.close();
+gv.querySelector('.lb-p').onclick = () => showGv(gvI - 1);
+gv.querySelector('.lb-n').onclick = () => showGv(gvI + 1);
+gv.addEventListener('close', () => gvStage.replaceChildren());          // stops any playing video
+gv.addEventListener('click', (e) => { if (e.target === gv) gv.close(); });
+gv.addEventListener('keydown', (e) => { if (e.key === 'ArrowLeft') showGv(gvI - 1); else if (e.key === 'ArrowRight') showGv(gvI + 1); });
+let gvX = 0;
+gv.addEventListener('touchstart', (e) => { gvX = e.changedTouches[0].clientX; }, { passive: true });
+gv.addEventListener('touchend', (e) => { if (/^(VIDEO|IFRAME)$/.test(e.target.tagName)) return; const dx = e.changedTouches[0].clientX - gvX; if (Math.abs(dx) > 50 && galCur.length > 1) showGv(gvI + (dx < 0 ? 1 : -1)); }, { passive: true });
+
 // ---- contact form ----
 const form = $('#form');
 // Spam protection: (1) hidden honeypot field, (2) bots that submit in under 3 seconds, (3) per-browser limits: 1 message per minute, 3 per hour, no repeats.
@@ -453,7 +516,7 @@ qform.addEventListener('submit', async (e) => {
     ['/profile', '/settings', '/skills', '/project-categories', '/education', '/certificates', '/experience', '/services', '/social-links', '/testimonials', '/posts'].map((p) => safeGet(p)));
   renderProfile(profile); renderSettings(settings, profile); renderSkills(skills);
   (cats || []).forEach((c) => $('#cat').append(h('option', { value: c.id, text: c.category_name })));
-  renderRest(edu, certs, exp, svc, soc); renderTestimonials(testi); renderBlog(posts);
+  renderRest(edu, certs, exp, svc, soc); renderTestimonials(testi); renderBlog(posts); safeGet('/gallery').then(renderGallery);
   await loadProjects();
   renderStats({ projects: projectCache ? projectCache.length : 0, skills: (skills || []).length, certs: ((certs && certs.data) || certs || []).length, exp: (exp || []).length });
   const openFromHash = () => { const m = location.hash.match(/^#project-(.+)$/), n = location.hash.match(/^#post-(.+)$/); if (m) location.replace('project.html?id=' + encodeURIComponent(decodeURIComponent(m[1]))); else if (n) openPost(decodeURIComponent(n[1])); };

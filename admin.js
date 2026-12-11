@@ -21,7 +21,7 @@ const _rc = Element.prototype.replaceChildren; Element.prototype.replaceChildren
 function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('show'), 2800); }
 
 // ---- Firestore-backed data layer (same call shapes the dashboard UI uses) ----
-const COL = { skills: 'skills', projects: 'projects', 'project-categories': 'categories', education: 'education', certificates: 'certificates', experience: 'experience', services: 'services', 'social-links': 'socialLinks', testimonials: 'testimonials', posts: 'posts' };
+const COL = { skills: 'skills', projects: 'projects', 'project-categories': 'categories', education: 'education', certificates: 'certificates', experience: 'experience', services: 'services', 'social-links': 'socialLinks', testimonials: 'testimonials', posts: 'posts', gallery: 'gallery' };
 const out = (data, meta) => ({ success: true, data, meta });
 const fail = (msg, errors = {}) => Object.assign(new Error(msg), { errors });
 const iso = (v) => (v && v.toDate ? v.toDate().toLocaleString() : v);
@@ -125,6 +125,13 @@ async function api(path, { method = 'GET', body } = {}) {
   const d = await fromForm(R.fields, body);
   if (R.status && !d.status) d.status = R.status[0];
   if (d.is_current) d.end_date = '';
+  if (key === 'gallery') {
+    const cur = id ? (await getDoc(doc(db, c, id))).data() || {} : {};
+    const hasPhoto = d.photo_url || (d.photo_url === undefined && cur.photo_url) || d.photo_path, hasVideo = d.video_url;
+    if (d.media_type === 'video' && !hasVideo) throw fail('Validation failed.', { video_url: 'Paste the video link for a video item.' });
+    if (d.media_type !== 'video' && !hasPhoto) throw fail('Validation failed.', { photo: 'Choose a photo (or give a photo address).' });
+    if (!id) d.created_at = Date.now();
+  }
   if (d.start_date && d.end_date && d.end_date < d.start_date) throw fail('Validation failed.', { end_date: 'End date cannot be before the start date.' });
   if (key === 'projects') {
     d.technologies = (d.technologies || '').split(',').map((t) => t.trim()).filter(Boolean);
@@ -172,6 +179,13 @@ const RES = {
   services: { label: 'Services', one: 'service', cols: ['service_title', 'display_order', 'status'], status: STATUS_AI, fields: [
     S('service_title', 'Title', { req: 1 }), S('description', 'Description', { t: 'textarea', rows: 3 }), ...TR('service_title', 'Title'), ...TR('description', 'Description', { t: 'textarea', rows: 3 }), S('package_price', 'Package price (e.g. From 15,000 ETB)'), S('features', 'Included in the package (one item per line)', { t: 'textarea', rows: 4 }), S('delivery_time', 'Delivery time (e.g. 2-4 weeks)'), S('technologies', 'Technologies (comma separated)'), S('icon', 'Icon (optional)'),
     S('display_order', 'Display order', { t: 'number' }), S('status', 'Status', { t: 'select', opts: STATUS_AI })] },
+  gallery: { label: 'Gallery', one: 'item', cols: ['photo_url', 'title', 'media_type', 'status'], status: STATUS_AI, fields: [
+    S('media_type', 'Type', { t: 'select', opts: ['photo', 'video'] }),
+    S('photo', 'Photo (auto-resized). For a video this is the cover picture (optional)', { t: 'file', accept: 'image/jpeg,image/png,image/webp' }),
+    S('photo_path', 'OR photo file in your GitHub repo / web address (e.g. gallery/photo1.jpg)'),
+    S('video_url', 'Video link (YouTube link plays inside the site; a file in your repo, e.g. videos/demo.mp4, also plays; other links open in a new tab)'),
+    S('title', 'Title (optional)'), ...TR('title', 'Title'), S('caption', 'Caption (optional)', { t: 'textarea', rows: 2 }), ...TR('caption', 'Caption', { t: 'textarea', rows: 2 }),
+    S('display_order', 'Display order (small number = first)', { t: 'number' }), S('status', 'Status', { t: 'select', opts: STATUS_AI })] },
   posts: { label: 'Blog', one: 'article', cols: ['title', 'published_date', 'status'], status: STATUS_DP, fields: [
     S('title', 'Title', { req: 1 }), S('summary', 'Short summary (shown on the card)', { t: 'textarea', rows: 2 }), S('content', 'Article text (blank line = new paragraph)', { t: 'textarea', rows: 12, req: 1 }),
     S('tags', 'Tags (comma separated)'), S('published_date', 'Date', { t: 'date' }), S('status', 'Status', { t: 'select', opts: STATUS_DP })] },
@@ -271,10 +285,10 @@ listView.load = async (key, body, st) => {
     const params = new URLSearchParams({ page: st.page, per_page: 15, q: st.q, status: st.status });
     const { data, meta } = await api(`/admin/${key}?${params}`);
     const cats = key === 'projects' ? new Map(await categories()) : null;
-    const cell = (c, v) => c === 'category_id' ? (cats.get(v) || '—') : typeof v === 'boolean' ? (v ? '✓' : '—') : v == null || v === '' ? '—'
+    const cell = (c, v) => c === 'photo_url' ? (v ? h('img', { src: v, alt: '', class: 'th' }) : '—') : c === 'category_id' ? (cats.get(v) || '—') : typeof v === 'boolean' ? (v ? '✓' : '—') : v == null || v === '' ? '—'
       : c === 'status' ? h('span', { class: 'badge' + (['published', 'active'].includes(v) ? ' on' : ''), text: v }) : String(v).replace(/_/g, ' ');
     body.replaceChildren(
-      data.length ? h('div', { class: 'tbl' }, h('table', {}, h('thead', {}, h('tr', {}, R.cols.map((c) => h('th', { text: label(c === 'category_id' ? 'category' : c) })), h('th'))),
+      data.length ? h('div', { class: 'tbl' }, h('table', {}, h('thead', {}, h('tr', {}, R.cols.map((c) => h('th', { text: label(c === 'category_id' ? 'category' : c === 'photo_url' ? 'picture' : c) })), h('th'))),
         h('tbody', {}, data.map((r) => h('tr', {}, R.cols.map((c) => h('td', {}, cell(c, r[c]))),
           h('td', { class: 'act' }, h('button', { class: 'btn sm', onclick: () => editView(key, r.id) }, 'Edit'), ' ',
             h('button', { class: 'btn sm danger', onclick: () => del(key, r) }, 'Delete'))))))) : h('p', { class: 'muted', text: 'Nothing here yet.' }),
@@ -390,7 +404,7 @@ function accountView() {
 }
 
 // ---- routing & auth ----
-const PAGES = [['dashboard', 'Overview'], ['profile', 'Profile'], ['skills', 'Skills'], ['projects', 'Projects'], ['project-categories', 'Categories'], ['education', 'Education'],
+const PAGES = [['dashboard', 'Overview'], ['profile', 'Profile'], ['skills', 'Skills'], ['projects', 'Projects'], ['gallery', 'Gallery'], ['project-categories', 'Categories'], ['education', 'Education'],
   ['certificates', 'Certificates'], ['experience', 'Experience'], ['services', 'Services'], ['testimonials', 'Testimonials'], ['posts', 'Blog'], ['social-links', 'Social Links'], ['messages', 'Messages'], ['settings', 'Settings'], ['account', 'Account']];
 $('#nav').replaceChildren(...PAGES.map(([k, t]) => h('a', { href: '#/' + k, 'data-k': k, text: t })));
 
@@ -401,6 +415,23 @@ async function unreadBadge() {
     document.title = (n ? '(' + n + ') ' : '') + 'Admin';
   } catch {}
 }
+// Gallery: add many photos in one go (each becomes a published item; add titles later if you like).
+function galleryBulk() {
+  const input = h('input', { type: 'file', accept: 'image/jpeg,image/png,image/webp', multiple: true }), msg = h('p', { class: 'muted' });
+  const btn = h('button', { class: 'btn primary', type: 'button' }, 'Upload selected photos');
+  btn.onclick = async () => {
+    const files = [...input.files]; if (!files.length) { msg.textContent = 'Choose photos first.'; return; }
+    btn.disabled = true; let ok = 0;
+    for (const [i, f] of files.entries()) {
+      msg.textContent = `Uploading ${i + 1} of ${files.length}…`;
+      try { await addDoc(collection(db, 'gallery'), { media_type: 'photo', photo_url: await toDataUrl(f, false), title: '', caption: '', display_order: 0, status: 'active', created_at: Date.now() }); ok++; } catch {}
+    }
+    toast(ok + ' of ' + files.length + ' photos added'); route();
+  };
+  return h('div', { class: 'box' }, h('h3', { text: 'Add many photos at once' }),
+    h('p', { class: 'muted', text: 'Select several photos from your phone. They are shrunk automatically and appear on the site straight away. For videos use "+ Add item" below.' }), input, ' ', btn, msg);
+}
+
 async function route() {
   const key = location.hash.replace('#/', '') || 'dashboard';
   unreadBadge();
@@ -411,7 +442,7 @@ async function route() {
     else if (key === 'settings') await singleView('Website Settings', '/admin/settings', SETTINGS);
     else if (key === 'messages') await messagesView();
     else if (key === 'account') accountView();
-    else if (RES[key]) await listView(key);
+    else if (RES[key]) { await listView(key); if (key === 'gallery') view.insertBefore(galleryBulk(), view.children[1]); }
     else location.hash = '#/dashboard';
   } catch (e) { if (e.message !== 'Not authenticated') render(h('p', { class: 'bad', text: e.message })); }
 }

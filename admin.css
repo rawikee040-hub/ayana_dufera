@@ -24,3 +24,5 @@ dialog{width:min(680px,94vw);max-height:92vh;border:1px solid var(--line);border
 
 .bars{display:flex;align-items:flex-end;gap:4px;height:110px;margin:10px 0 18px}.bars div{flex:1;background:linear-gradient(180deg,var(--accent),var(--accent2));border-radius:3px 3px 0 0;min-height:3px}
 .topn{margin:6px 0 0;padding-left:22px}.topn li{margin:4px 0}
+
+img.th{width:44px;height:44px;object-fit:cover;border-radius:8px;display:block}

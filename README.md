@@ -58,3 +58,11 @@ Each service card gets a Request a quote button that opens a short form (name, e
 ## J. Testimonials with photo and link
 Admin > Testimonials: add the person's photo (round, auto-resized), a link to the original feedback (LinkedIn post, Telegram, website, a letter as PDF in your GitHub repo) and optional Oromo/Amharic versions of the quote. Without a photo the card shows the person's initials; without a link no link is shown.
 Only add testimonials people really gave you, and ask permission before using their name and photo.
+
+## K. Gallery (photos and short videos)
+Admin > Gallery.
+- Many photos at once: "Add many photos at once", select photos, Upload. They are shrunk and published immediately. Open an item later to add a title or caption.
+- A video: "+ Add item", Type = video, paste the link. YouTube links (also Shorts) play inside the site; best choice is an *Unlisted* YouTube video. A video file uploaded to your GitHub repo (e.g. videos/demo.mp4, keep it short and under about 25 MB so the phone upload works) also plays; any other link (Facebook, TikTok, Telegram) opens in a new tab. Optionally add a cover picture.
+- Photos stored by the dashboard live in the database (free plan: 50,000 reads a day, each visitor loads every gallery item once). For 40+ photos or heavy promotion, put the photos in your GitHub repo (gallery/ folder) and give the file name in "photo file in your GitHub repo" instead: faster and no database reads.
+- IMPORTANT: publish the new firestore.rules (it adds the gallery collection), otherwise visitors see no gallery.
+- Share the direct link https://YOURNAME.github.io/ayana_dufera/#gallery when promoting.
