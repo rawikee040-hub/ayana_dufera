@@ -30,7 +30,8 @@ $('#themeBtn').onclick = () => applyTheme(root.dataset.theme === 'dark' ? 'light
 try { matchMedia('(prefers-color-scheme: light)').addEventListener('change', (e) => { if (!localStorage.getItem('theme')) applyTheme(e.matches ? 'light' : 'dark', false); }); } catch {}
 $('#year').textContent = new Date().getFullYear();
 
-const id = new URLSearchParams(location.search).get('id');
+const id = new URLSearchParams(location.search).get('id') || root.dataset.id || null;   // static pages (p/project-ID.html) carry the id in <html data-id>
+let shareUrl = null;   // the static page address (good link previews), used once we know it exists
 let P = null, ALL = [], PROFILE = null;
 
 // ---- image viewer (same behaviour as the main page) ----
@@ -65,6 +66,7 @@ async function load() {
   } catch { return notFound(tx('d_error', 'Could not load this project.')); }
   if (!P) return notFound();
   countVisit(); countProject(P.id);
+  { const stat = new URL('p/project-' + P.id + '.html', document.baseURI).href; if (stat === location.href.split('#')[0]) shareUrl = stat; else fetch(stat, { method: 'HEAD' }).then((r) => { if (r.ok) shareUrl = stat; }).catch(() => {}); }
   render();
 }
 function notFound(msg) {
@@ -93,7 +95,7 @@ function render() {
     h('div', { class: 'shots' }, shots.map((i) => h('img', { src: i.url, alt: i.alt_text || title + ' screenshot', loading: 'lazy' })))) : null;
   const meta = [P.completion_date && tx('d_completed', 'Completed') + ': ' + fmt(P.completion_date)].filter(Boolean);
 
-  const shareBtn = h('button', { class: 'btn ghost', type: 'button', onclick: () => openShare({ url: location.href, title, text: short || title }) }, tx('d_share'));
+  const shareBtn = h('button', { class: 'btn ghost', type: 'button', onclick: () => openShare({ url: shareUrl || location.href, title, text: short || title }) }, tx('d_share'));
   const live = link(tx('d_demo'), P.live_demo_url, 'btn primary'), repo = link(tx('d_repo'), P.github_url, 'btn');
 
   // Demo box: "Role | username | password" per line (public demo accounts only).

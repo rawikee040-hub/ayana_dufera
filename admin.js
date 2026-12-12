@@ -1,6 +1,7 @@
 'use strict';
 import { app, db, fs } from './fb.js';
 import * as au from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
+import { BACKUP_COLLECTIONS, makeBackup, parseBackup, decodeValue } from './backup.js';
 const { collection, getDocs, getDoc, doc, setDoc, addDoc, updateDoc, deleteDoc } = fs;
 const auth = au.getAuth(app);
 let off; const authReady = new Promise((r) => { off = au.onAuthStateChanged(auth, () => { off && off(); r(); }); });
@@ -224,7 +225,9 @@ const PROFILE = [S('full_name', 'Full name', { req: 1 }), S('professional_title'
   S('cover_image', 'Background photo (behind the top of your site, wide photo works best)', { t: 'file', accept: IMG }), S('cover_style', 'Background style', { t: 'select', opts: ['full background', 'banner (Facebook style)'] }), S('cover_position', 'Background photo: which part to show', { t: 'select', opts: ['top', 'center', 'bottom'] }), S('cv_url', 'CV file URL (e.g. cv.pdf uploaded to this repo, or a Drive link)'),
   S('intro_video_url', 'Intro video link, 30 to 60 seconds (YouTube link works best, use Unlisted; or a video file in your repo, e.g. videos/intro.mp4). Leave empty to hide.'), S('intro_video_poster', 'Intro video cover picture (optional)', { t: 'file', accept: IMG })];
 const SETTINGS = [S('site_name', 'Website name'), S('professional_title', 'Professional title'), S('contact_email', 'Contact email', { t: 'email' }), S('footer_text', 'Footer text', { t: 'textarea', rows: 2 }),
-  S('meta_description', 'SEO description', { t: 'textarea', rows: 2 }), S('meta_keywords', 'SEO keywords'), S('default_theme', 'Default theme', { t: 'select', opts: ['dark', 'light'] })];
+  S('meta_description', 'SEO description', { t: 'textarea', rows: 2 }), S('meta_keywords', 'SEO keywords'), S('default_theme', 'Default theme', { t: 'select', opts: ['dark', 'light'] }),
+  S('tax_brackets', 'TOOLS PAGE, income tax brackets (monthly). One per line: "up to amount | rate %". Last line: "above | rate %". Example: 2000 | 0   then 4000 | 15   ...   then above | 35. Empty = built-in rates.', { t: 'textarea', rows: 7 }),
+  S('tax_pension_employee', 'Tools page: employee pension % (empty = 7)'), S('tax_pension_employer', 'Tools page: employer pension % (empty = 11)'), S('tax_effective', 'Tools page: rates valid from (shown to visitors, e.g. since July 2025, Proclamation 1395/2025)')];
 
 // ---- generic form ----
 let catCache = null;
@@ -384,7 +387,7 @@ async function dashboardView() {
   const d = (await api('/admin/dashboard')).data;
   let cvN = 0; try { const s = await getDoc(doc(db, 'stats', 'cv')); cvN = s.exists() ? s.data().cv_downloads || 0 : 0; } catch {}
   const stat = (n, t, sub) => h('div', { class: 'stat' }, h('b', { text: n }), t, sub && h('div', { class: 'muted', text: sub }));
-  render(h('h2', { text: 'Overview' }), h('div', { class: 'stats' },
+  render(h('h2', { text: 'Overview' }), backupNotice() || '', h('div', { class: 'stats' },
     stat(d.total_projects, 'Projects', d.published_projects + ' published'), stat(d.total_skills, 'Skills'), stat(d.total_certificates, 'Certificates'),
     stat(d.total_education, 'Education records'), stat(d.total_experience, 'Experience records'), stat(d.total_messages, 'Messages', d.unread_messages + ' unread'), stat(cvN, 'CV downloads')),
     await statsBox(),
@@ -456,6 +459,20 @@ async function openMsg(id, refresh) {
       h('button', { class: 'btn', type: 'button', onclick: async () => { try { await navigator.clipboard.writeText(m.sender_email); toast('Email copied'); } catch { toast('Could not copy'); } } }, 'Copy email'), ' ', toggle));
 }
 
+const lastBackupAt = () => { try { const v = localStorage.getItem('lastBackup'); const d = v && new Date(v); return d && !Number.isNaN(+d) ? d : null; } catch { return null; } };
+async function downloadBackup(prefix) {
+  const dump = {}; for (const n of BACKUP_COLLECTIONS) dump[n] = await all(n);
+  const b = makeBackup(dump), txt = JSON.stringify(b), items = Object.values(b.collections).reduce((s, l) => s + l.length, 0);
+  const a = h('a', { href: URL.createObjectURL(new Blob([txt], { type: 'application/json' })), download: prefix + '-' + new Date().toISOString().slice(0, 10) + '.json' });
+  document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 8000);
+  if (prefix === 'portfolio-backup') { try { localStorage.setItem('lastBackup', new Date().toISOString()); } catch {} }
+  return items;
+}
+function backupNotice() {   // reminder on the Overview page when the last backup from this device is older than 30 days
+  const l = lastBackupAt(), days = l ? Math.floor((Date.now() - +l) / 864e5) : null;
+  if (days !== null && days <= 30) return null;
+  return h('div', { class: 'box' }, h('b', { text: days === null ? 'No backup yet from this device. ' : 'Your last backup is ' + days + ' days old. ' }), h('a', { href: '#/account', text: 'Make a backup now' }));
+}
 function accountView() {
   const fields = [S('current_password', 'Current password', { t: 'password', req: 1 }), S('new_password', 'New password (min 12 characters)', { t: 'password', req: 1 }), S('confirm_password', 'Confirm new password', { t: 'password', req: 1 })];
   const form = h('form', { class: 'f', novalidate: true }, fields.map((f) => [h('label', {}, f.l, h('input', { type: 'password', name: f.n, autocomplete: f.n === 'current_password' ? 'current-password' : 'new-password', required: true })), h('small', { class: 'err', 'data-for': f.n })]));
@@ -465,18 +482,38 @@ function accountView() {
     try { await api('/admin/change-password', { method: 'POST', body: Object.fromEntries(new FormData(form)) }); form.reset(); showErrors(form, {}); toast('Password updated'); }
     catch (er) { showErrors(form, er); toast(er.message); } finally { btn.disabled = false; }
   };
-  const bk = h('button', { class: 'btn', type: 'button', text: 'Download backup (.json)' });
+  const lastP = h('p', { class: 'muted' }), bk = h('button', { class: 'btn primary', type: 'button', text: 'Download backup (.json)' });
   bk.onclick = async () => {
     bk.disabled = true; bk.textContent = 'Preparing…';
-    try {
-      const names = ['profile', 'settings', 'categories', 'skills', 'projects', 'education', 'certificates', 'experience', 'services', 'testimonials', 'posts', 'socialLinks', 'messages'], dump = {};
-      for (const n of names) dump[n] = await all(n);
-      const txt = JSON.stringify(dump, function (k, v) { const o = this[k]; return o && typeof o.toDate === 'function' ? o.toDate().toISOString() : v; }, 2);
-      const a = h('a', { href: URL.createObjectURL(new Blob([txt], { type: 'application/json' })), download: 'portfolio-backup-' + new Date().toISOString().slice(0, 10) + '.json' });
-      document.body.append(a); a.click(); a.remove(); toast('Backup downloaded');
-    } catch (er) { toast('Backup failed: ' + er.message); } finally { bk.disabled = false; bk.textContent = 'Download backup (.json)'; }
+    try { const n = await downloadBackup('portfolio-backup'); lastP.textContent = 'Last backup from this device: ' + new Date().toISOString().slice(0, 10); toast('Backup downloaded (' + n + ' items)'); }
+    catch (er) { toast('Backup failed: ' + er.message); } finally { bk.disabled = false; bk.textContent = 'Download backup (.json)'; }
   };
-  render(h('h2', { text: 'Account' }), h('div', { class: 'box' }, form), h('div', { class: 'box' }, h('h3', { text: 'Backup' }), h('p', { class: 'muted', text: 'Saves all your portfolio data (profile, projects, messages…) to a file on your phone. Do this once a month.' }), bk));
+  // Restore: reads a backup file, shows what is inside, saves a safety copy of the CURRENT data first, then writes. Never deletes anything.
+  const file = h('input', { type: 'file', accept: 'application/json,.json', hidden: true }), rs = h('button', { class: 'btn', type: 'button', text: 'Restore from a backup file…' });
+  rs.onclick = () => file.click();
+  file.onchange = async () => {
+    const f = file.files[0]; file.value = ''; if (!f) return;
+    if (f.size > 60e6) return toast('That file is too large to be a backup.');
+    const p = parseBackup(await f.text()); if (!p.ok) return toast(p.error);
+    const lines = Object.entries(p.collections).map(([n, l]) => n + ': ' + l.length).join('\n');
+    if (!confirm(`Restore ${p.total} items from this backup${p.created ? ' (made on ' + p.created + ')' : ''}?\n\n${lines}\n${p.skipped.length ? '\nSkipped: ' + p.skipped.length + ' item(s) that were not valid.\n' : ''}\nItems with the same ID are replaced by the backup version. Nothing is deleted. Your current data is downloaded first as a safety copy.\n\nContinue?`)) return;
+    rs.disabled = true;
+    try {
+      toast('Saving a safety copy of your current data…'); await downloadBackup('portfolio-before-restore');
+      let batch = fs.writeBatch(db), ops = 0, bytes = 0, done = 0;
+      const flush = async () => { if (ops) { await batch.commit(); batch = fs.writeBatch(db); ops = 0; bytes = 0; } };
+      for (const [col, list] of Object.entries(p.collections)) for (const d of list) {
+        const data = decodeValue(d.data, (iso) => fs.Timestamp.fromDate(new Date(iso))), size = JSON.stringify(data).length;
+        if (ops >= 200 || bytes + size > 4e6) await flush();   // keep every request small (photos live inside the documents)
+        batch.set(doc(db, col, d.id), data); ops++; bytes += size; done++; if (done % 20 === 0) toast(`Restoring… ${done}/${p.total}`);
+      }
+      await flush(); toast(`Restored ${done} items.`); catCache = null;
+    } catch (er) { toast('Restore failed: ' + er.message + ' (your safety copy was downloaded)'); } finally { rs.disabled = false; }
+  };
+  const last = lastBackupAt(); lastP.textContent = last ? 'Last backup from this device: ' + last.toISOString().slice(0, 10) : 'No backup made from this device yet.';
+  render(h('h2', { text: 'Account' }), h('div', { class: 'box' }, form), h('div', { class: 'box' }, h('h3', { text: 'Backup and restore' }),
+    h('p', { class: 'muted', text: 'Saves everything you wrote and uploaded (profile, projects, gallery, journey, blog, messages, settings…) to one file on your phone. Do it once a month and keep the file somewhere safe (Telegram "Saved messages", Google Drive).' }),
+    lastP, h('div', { class: 'btns' }, bk, rs), file));
 }
 
 // ---- routing & auth ----

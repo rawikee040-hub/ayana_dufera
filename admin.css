@@ -35,3 +35,4 @@ img.th{width:44px;height:44px;object-fit:cover;border-radius:8px;display:block}
 .reorder li.drag{opacity:.75;border-color:var(--accent);box-shadow:0 8px 24px rgba(0,0,0,.35)}
 .msgact{display:flex;flex-wrap:wrap;gap:8px}.msgact .btn{text-decoration:none}
 .toolbar{flex-wrap:wrap}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}

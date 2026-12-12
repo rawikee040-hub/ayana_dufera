@@ -349,11 +349,12 @@ function renderBlog(list) {
 }
 function openPost(id) {
   const p = postsCache.find((x) => x.id === id); if (!p) return;
+  const stat = new URL('p/post-' + id + '.html', location.href).href; let shareTo = null; fetch(stat, { method: 'HEAD' }).then((r) => { if (r.ok) shareTo = stat; }).catch(() => {});
   history.replaceState(null, '', '#post-' + id); if (!dlg.open) dlg.showModal();
   $('#dBody').replaceChildren(p.cover_url && h('img', { class: 'post-cover', src: p.cover_url, alt: p.title }), p.published_date && h('span', { class: 'muted', text: fmt(p.published_date) }), h('h3', { id: 'dTitle', text: p.title }),
     h('div', { class: 'chips' }, String(p.tags || '').split(',').map((t) => t.trim()).filter(Boolean).map((t) => h('span', { class: 'chip', text: t }))),
     ...String(p.content || p.summary || '').split(/\n{2,}/).map((para) => h('p', { text: para })));
-  $('#dShare').replaceChildren(h('button', { class: 'btn ghost', type: 'button', onclick: async (e) => { const u = location.href; try { if (navigator.share) await navigator.share({ title: p.title, url: u }); else { await navigator.clipboard.writeText(u); e.target.textContent = 'Link copied ✓'; } } catch {} } }, 'Share this article'));
+  $('#dShare').replaceChildren(h('button', { class: 'btn ghost', type: 'button', onclick: async (e) => { const u = shareTo || location.href; try { if (navigator.share) await navigator.share({ title: p.title, url: u }); else { await navigator.clipboard.writeText(u); e.target.textContent = 'Link copied ✓'; } } catch {} } }, 'Share this article'));
 }
 
 let testiList = null;

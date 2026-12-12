@@ -12,3 +12,9 @@
 .crs button{padding:10px 12px}
 @media(max-width:520px){.crs{grid-template-columns:1fr 1fr;}.crs>:first-child{grid-column:1/-1}.crs button{grid-column:auto}}
 .tool small{color:var(--muted)}
+
+.tl-nav{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 0}.tl-nav .chip{text-decoration:none}.tl-nav .chip:hover{border-color:var(--accent)}
+.tool{scroll-margin-top:76px}
+.qr-out{text-align:center}.qr-out canvas{width:min(100%,280px);height:auto;border-radius:8px}
+.tool .out.hol{font-weight:400}.hol ul{list-style:none;margin:0;padding:0;display:grid;gap:10px}.hol li{padding-bottom:10px;border-bottom:1px solid var(--line)}.hol li:last-child{border:0;padding:0}
+.tool .rates{display:block;margin:8px 0 6px}

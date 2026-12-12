@@ -92,3 +92,48 @@ New files: share.js, qr-lib.js.
 - Awards: Admin > Awards. Title, giver, year, optional photo of the award and link.
 Each section (and its menu link) hides itself while it has no items.
 IMPORTANT: publish the new firestore.rules (adds journey, learning, awards).
+
+## P. Shareable project/article pages, sitemap and RSS (automatic)
+Problem solved: project and article links used to show the same generic picture in WhatsApp/Telegram and were invisible to Google. Now every published project and article also gets its own real page (p/project-ID.html, p/post-ID.html) with its own title, text and picture, plus an up-to-date sitemap.xml and an RSS feed (feed.xml).
+New files: scripts/build-pages.mjs, .github/workflows/build-pages.yml (the generated p/ folder, sitemap.xml and feed.xml are created by it).
+One-time setup:
+1. GitHub repo > Settings > Actions > General > Workflow permissions > "Read and write permissions" > Save.
+2. Add the two new files. On a phone use Add file > Create new file and type the full name (e.g. .github/workflows/build-pages.yml), then paste the content.
+3. Actions tab > "Build share pages" > Run workflow. It also runs by itself every day. After you publish a new project or article, press Run workflow again if you want its page and preview right away (takes about a minute; the site then updates by itself).
+- If your site address is not https://rawikee040-hub.github.io/ayana_dufera, change SITE in scripts/build-pages.mjs (or set SITE_URL).
+- Share buttons use the new page automatically once it exists; before that they fall back to the normal link. Drafts never get a page.
+- Pictures stored in the database are saved as small files in p/img/ (link previews cannot read pictures stored inside the database).
+
+## Q. More free tools (tools.html)
+Four new tools on the Tools page, in English, Afaan Oromoo and Amharic, with quick-jump buttons at the top:
+- Income tax and pension calculator: monthly PAYE (rates in force since July 2025, Proclamation 1395/2025: 0% up to 2,000 birr, then 15/20/25/30%, and 35% above 14,000), your 7% pension, the employer's 11% and take-home pay. If the law changes, edit the PAYE table (one line, search "const PAYE" in tools.js) and the pension rates (0.07 and 0.11) in taxTool().
+- Birr in words: for cheques and invoices, in English, Amharic and Afaan Oromoo, with a Copy button. Please have a native speaker read the Amharic and Afaan Oromoo wording once and tell me about anything that should change.
+- QR code maker: link/text, phone number, WhatsApp chat (0911223344 becomes wa.me/251911223344) or Wi-Fi, downloadable as PNG. Works offline, nothing is sent anywhere. Amharic text works too.
+- Ethiopian public holidays for any year 1900-2100, with Ethiopian and Gregorian dates. Fixed holidays and Easter/Good Friday are calculated exactly. Eid al-Fitr, Eid al-Adha and Mawlid are calculated from the Islamic calendar and marked with a sign because the real date depends on the moon sighting and can differ by a day or two.
+Changed files: tools.js, tools.css, tools.html, sw.js. No new files, no Firebase changes.
+
+## R. When Ethiopian income tax changes
+The tax calculator never changes by itself (wrong tax numbers shown as fact would harm visitors). Instead:
+1. Every Monday the "Watch Ethiopian income tax law" workflow (.github/workflows/watch-tax-law.yml, script scripts/watch-tax-law.mjs) checks a few public pages. If one mentions an income tax proclamation not yet in the KNOWN list, GitHub opens an issue "Ethiopian income tax: possible new proclamation" and emails you. You can also run it by hand in the Actions tab. It needs Settings > Actions > General > Workflow permissions > Read and write (same as section P).
+2. You check the new law, then open Admin > Settings and fill the "Tools page" fields, no code and no upload needed:
+   - brackets, one per line, "up to amount | rate %", last line "above | rate %". Example for today's law:
+     2000 | 0
+     4000 | 15
+     7000 | 20
+     10000 | 25
+     14000 | 30
+     above | 35
+   - employee pension % and employer pension % (empty = 7 and 11)
+   - "valid from" text, shown to visitors (e.g. since July 2025, Proclamation 1395/2025)
+   If the brackets are typed wrongly (not increasing, missing last "above" line) the page ignores them and uses the built-in rates, so a typo cannot break the calculator. Empty brackets = built-in rates.
+3. Add the new proclamation number to KNOWN in scripts/watch-tax-law.mjs so the reminder stops.
+The page shows visitors which rates it used, so they can see how current it is.
+Changed: admin.js, tools.js, tools.css. New: scripts/watch-tax-law.mjs, .github/workflows/watch-tax-law.yml. No change to firestore.rules (the settings document is already public to read and admin-only to write).
+
+## S. Backup and restore (Admin > Account)
+- "Download backup (.json)" saves everything you wrote and uploaded to one file: profile, settings, categories, skills, projects, education, certificates, experience, services, testimonials, blog, social links, gallery, journey, learning, awards and messages (photos stored in the database are inside the file). The older backup button missed gallery, journey, learning and awards; this one includes them. Dates are saved exactly.
+- "Restore from a backup file..." reads such a file, shows what is inside, and asks before doing anything. It first downloads a safety copy of your CURRENT data (portfolio-before-restore-DATE.json), then writes the backup. Items with the same ID are replaced by the backup version; nothing is ever deleted, so newer items you added after the backup stay. Old-format backup files (made before this update) can be restored too.
+- Visitor counters (Overview statistics) are not saved; they are not content.
+- The Overview page reminds you when your last backup from this device is older than 30 days. Keep the file somewhere other than the phone (Telegram "Saved messages", Google Drive).
+- Restore uses your admin login, so it also needs the same firestore.rules that you already published (no change to the rules).
+- New file: backup.js (upload it with the others). Changed: admin.js, admin.css.
