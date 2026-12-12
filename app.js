@@ -316,7 +316,7 @@ function renderRest(edu, certs, exp, svc, soc) {
     h('div', { class: 'chips' }, (s.technologies || []).map((t) => h('span', { class: 'chip', text: t }))),
     h('button', { class: 'btn primary', type: 'button', onclick: () => openQuote(loc(s, 'service_title')) }, tx('q_btn'))));
   const chat = (soc || []).find((s) => /telegram|whatsapp/i.test(s.platform_name) && safe(s.profile_url));
-  if (chat) { chatUrl = safe(chat.profile_url); applyHire(); const f = $('#fab'); f.href = safe(chat.profile_url); f.target = '_blank'; f.rel = 'noopener noreferrer'; f.textContent = 'Chat on ' + chat.platform_name; }
+  if (chat) { chatUrl = safe(chat.profile_url); applyHire(); }
   $('#fSocial').replaceChildren(...(soc || []).map((s) => link(s.platform_name, s.profile_url)).filter(Boolean));
 }
 
@@ -343,13 +343,14 @@ function renderBlog(list) {
   const box = $('#blogBox'); postsCache = list || [];
   if (!postsCache.length) return box.closest('section').remove(), document.querySelector('a[href="#blog"]')?.remove();
   box.replaceChildren(...postsCache.map((p) => h('button', { class: 'card', type: 'button', onclick: () => openPost(p.id), 'aria-label': 'Read: ' + p.title },
+    p.cover_url && h('img', { class: 'post-cover', src: p.cover_url, alt: '', loading: 'lazy' }),
     p.published_date && h('span', { class: 'muted', text: fmt(p.published_date) }), h('h3', { text: p.title }), p.summary && h('p', { class: 'muted', text: p.summary }),
     h('div', { class: 'chips' }, String(p.tags || '').split(',').map((t) => t.trim()).filter(Boolean).map((t) => h('span', { class: 'chip', text: t }))))));
 }
 function openPost(id) {
   const p = postsCache.find((x) => x.id === id); if (!p) return;
   history.replaceState(null, '', '#post-' + id); if (!dlg.open) dlg.showModal();
-  $('#dBody').replaceChildren(p.published_date && h('span', { class: 'muted', text: fmt(p.published_date) }), h('h3', { id: 'dTitle', text: p.title }),
+  $('#dBody').replaceChildren(p.cover_url && h('img', { class: 'post-cover', src: p.cover_url, alt: p.title }), p.published_date && h('span', { class: 'muted', text: fmt(p.published_date) }), h('h3', { id: 'dTitle', text: p.title }),
     h('div', { class: 'chips' }, String(p.tags || '').split(',').map((t) => t.trim()).filter(Boolean).map((t) => h('span', { class: 'chip', text: t }))),
     ...String(p.content || p.summary || '').split(/\n{2,}/).map((para) => h('p', { text: para })));
   $('#dShare').replaceChildren(h('button', { class: 'btn ghost', type: 'button', onclick: async (e) => { const u = location.href; try { if (navigator.share) await navigator.share({ title: p.title, url: u }); else { await navigator.clipboard.writeText(u); e.target.textContent = 'Link copied ✓'; } } catch {} } }, 'Share this article'));
@@ -405,6 +406,7 @@ function drawGallery() {
   const box = $('#galBox'); box.replaceChildren(...galCur.slice(0, galShown).map(galTile));
   box.classList.toggle('one', galShown === 1 && galCur.length > 1);
   const left = Math.max(0, galCur.length - galShown), more = $('#galMore'); more.hidden = left <= 0; more.textContent = tx('g_more') + ' (' + left + ')';
+  $('#galLess').hidden = galShown <= 1 || galCur.length <= 1;
 }
 function galTile(x) {
   const { it, m } = x, title = loc(it, 'title');
@@ -415,6 +417,7 @@ function galTile(x) {
   return h('button', { class: 'g-tile', type: 'button', 'aria-label': title || tx('n_gallery'), onclick: () => openGv(galCur.indexOf(x)) }, kids);
 }
 $('#galMore').onclick = () => { galShown = galShown < 12 ? 12 : galShown + 12; drawGallery(); };
+$('#galLess').onclick = () => { galShown = 1; drawGallery(); $('#gallery').scrollIntoView({ behavior: 'smooth', block: 'start' }); };
 document.addEventListener('langchange', () => { if (galItems.length) drawGallery(); });
 function showGv(i) {
   if (!galCur.length) return;

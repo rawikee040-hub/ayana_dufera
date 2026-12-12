@@ -202,6 +202,7 @@ const RES = {
     S('display_order', 'Display order (small number = first)', { t: 'number' }), S('status', 'Status', { t: 'select', opts: STATUS_AI })] },
   posts: { label: 'Blog', one: 'article', cols: ['title', 'published_date', 'status'], status: STATUS_DP, fields: [
     S('title', 'Title', { req: 1 }), S('summary', 'Short summary (shown on the card)', { t: 'textarea', rows: 2 }), S('content', 'Article text (blank line = new paragraph)', { t: 'textarea', rows: 12, req: 1 }),
+    S('cover', 'Cover image (optional, auto-resized; shown on the card and at the top of the article)', { t: 'file', accept: 'image/jpeg,image/png,image/webp' }),
     S('tags', 'Tags (comma separated)'), S('published_date', 'Date', { t: 'date' }), S('status', 'Status', { t: 'select', opts: STATUS_DP })] },
   testimonials: { label: 'Testimonials', one: 'testimonial', cols: ['author_name', 'author_role', 'display_order', 'status'], status: STATUS_AI, fields: [
     S('author_name', 'Name', { req: 1 }), S('author_role', 'Role / company'), S('quote', 'Testimonial', { t: 'textarea', rows: 4, req: 1 }), ...TR('quote', 'Testimonial', { t: 'textarea', rows: 4 }),
@@ -288,7 +289,7 @@ async function listView(key) {
   const sel = R.status && h('select', { 'aria-label': 'Filter by status' }, h('option', { value: '', text: 'All statuses' }), R.status.map((s) => h('option', { value: s, text: label(s) })));
   if (sel) sel.value = st.status;
   const body = h('div');
-  render(h('div', { class: 'head' }, h('h2', { text: R.label }), h('button', { class: 'btn primary', onclick: () => editView(key) }, '+ Add ' + R.one)), h('div', { class: 'toolbar' }, q, sel), body);
+  render(h('div', { class: 'head' }, h('h2', { text: R.label }), R.fields.some((f) => f.n === 'display_order') ? h('button', { class: 'btn', onclick: () => reorderView(key) }, '↕ Reorder') : '', h('button', { class: 'btn primary', onclick: () => editView(key) }, '+ Add ' + R.one)), h('div', { class: 'toolbar' }, q, sel), body);
   let timer; const reload = () => listView.load(key, body, st);
   q.oninput = () => { clearTimeout(timer); timer = setTimeout(() => { st.q = q.value; st.page = 1; reload(); }, 300); };
   if (sel) sel.onchange = () => { st.status = sel.value; st.page = 1; reload(); };
@@ -306,25 +307,67 @@ listView.load = async (key, body, st) => {
       data.length ? h('div', { class: 'tbl' }, h('table', {}, h('thead', {}, h('tr', {}, R.cols.map((c) => h('th', { text: label(c === 'category_id' ? 'category' : c === 'photo_url' ? 'picture' : c) })), h('th'))),
         h('tbody', {}, data.map((r) => h('tr', {}, R.cols.map((c) => h('td', {}, cell(c, r[c]))),
           h('td', { class: 'act' }, h('button', { class: 'btn sm', onclick: () => editView(key, r.id) }, 'Edit'), ' ',
+            h('button', { class: 'btn sm', onclick: () => editView(key, null, r.id) }, 'Copy'), ' ',
             h('button', { class: 'btn sm danger', onclick: () => del(key, r) }, 'Delete'))))))) : h('p', { class: 'muted', text: 'Nothing here yet.' }),
       meta.total_pages > 1 && h('div', { class: 'pager' }, h('button', { class: 'btn sm', disabled: st.page <= 1, onclick: () => { st.page--; listView.load(key, body, st); } }, '‹ Prev'),
         `Page ${meta.page} of ${meta.total_pages}`, h('button', { class: 'btn sm', disabled: st.page >= meta.total_pages, onclick: () => { st.page++; listView.load(key, body, st); } }, 'Next ›')));
   } catch (e) { body.replaceChildren(h('p', { class: 'bad', text: e.message })); }
 };
+async function reorderView(key) {
+  const R = RES[key], c = COL[key];
+  const nm = (r) => r.title || r.topic || r.skill_name || r.degree || r.certificate_name || r.job_title || r.service_title || r.platform_name || r.category_name || r.author_name || r.when || r[R.cols[0]] || 'item';
+  let rows;
+  try { rows = (await all(c)).sort((a, b) => (a.display_order | 0) - (b.display_order | 0) || String(nm(a)).localeCompare(String(nm(b)))); } catch (e) { toast(e.message); return; }
+  const ul = h('ul', { class: 'reorder' });
+  const mk = (r) => {
+    const li = h('li', { 'data-id': r.id }, h('span', { class: 'grip', title: 'Drag to move', 'aria-hidden': 'true', text: '☰' }), h('span', { class: 'nm', text: String(nm(r)) }),
+      h('button', { class: 'btn sm', type: 'button', 'aria-label': 'Move up', onclick: () => { const p = li.previousElementSibling; if (p) ul.insertBefore(li, p); } }, '▲'),
+      h('button', { class: 'btn sm', type: 'button', 'aria-label': 'Move down', onclick: () => { const n = li.nextElementSibling; if (n) ul.insertBefore(n, li); } }, '▼'));
+    const grip = li.querySelector('.grip');
+    grip.addEventListener('pointerdown', (e) => { e.preventDefault(); grip.setPointerCapture(e.pointerId); li.classList.add('drag'); });
+    grip.addEventListener('pointermove', (e) => {
+      if (!li.classList.contains('drag')) return;
+      const t = document.elementFromPoint(e.clientX, e.clientY); const hit = t && t.closest ? t.closest('.reorder li') : null;
+      if (hit && hit !== li && hit.parentNode === ul) { const b = hit.getBoundingClientRect(); ul.insertBefore(li, e.clientY < b.top + b.height / 2 ? hit : hit.nextSibling); }
+    });
+    const end = () => li.classList.remove('drag'); grip.addEventListener('pointerup', end); grip.addEventListener('pointercancel', end);
+    return li;
+  };
+  ul.append(...rows.map(mk));
+  const save = h('button', { class: 'btn primary', type: 'button' }, 'Save order');
+  save.onclick = async () => {
+    save.disabled = true;
+    try {
+      const byId = new Map(rows.map((r) => [r.id, r]));
+      await Promise.all([...ul.children].map((li, i) => (byId.get(li.dataset.id).display_order === i + 1 ? null : updateDoc(doc(db, c, li.dataset.id), { display_order: i + 1 }))).filter(Boolean));
+      catFlush(); toast('Order saved'); listView(key);
+    } catch (e) { toast(e.message); save.disabled = false; }
+  };
+  render(h('div', { class: 'head' }, h('h2', { text: 'Reorder: ' + R.label }), save, h('button', { class: 'btn', type: 'button', onclick: () => listView(key) }, 'Cancel')),
+    h('p', { class: 'muted', text: 'Drag the ☰ handle (or use ▲ ▼) to move items. The top item shows first on your site. Then tap Save order.' }), ul);
+}
 async function del(key, r) {
   const name = r.title || r.topic || r.skill_name || r.degree || r.certificate_name || r.job_title || r.service_title || r.platform_name || r.category_name || 'this record';
   if (!confirm(`Delete "${name}"? This cannot be undone.`)) return;
   try { await api(`/admin/${key}/${r.id}`, { method: 'DELETE' }); toast('Deleted'); listView.load(key, $('#view > div:last-child'), state[key]); } catch (e) { toast(e.message); }
 }
-async function editView(key, id) {
+async function editView(key, id, copyOf) {
   const R = RES[key];
   try {
-    const rec = id ? (await api(`/admin/${key}/${id}`)).data : {};
+    let rec = {};
+    if (id) rec = (await api(`/admin/${key}/${id}`)).data;
+    else if (copyOf) {
+      rec = (await api(`/admin/${key}/${copyOf}`)).data; delete rec.id;
+      const first = R.fields.find((f) => f.t === 'text' && f.n !== 'display_order');
+      if (first && rec[first.n]) rec[first.n] = 'Copy of ' + rec[first.n];
+      if (R.status) rec.status = R.status.includes('draft') ? 'draft' : R.status.includes('inactive') ? 'inactive' : rec.status;
+      if ('featured' in rec) rec.featured = false;
+    }
     const form = await buildForm(R.fields, rec);
     const btn = h('button', { class: 'btn primary', type: 'submit', text: id ? 'Save changes' : 'Create' });
     form.append(btn);
     form.onsubmit = (e) => { e.preventDefault(); submitForm(form, R.fields, id ? `/admin/${key}/${id}` : `/admin/${key}`, id ? 'PUT' : null, btn, () => { toast('Saved'); dlg.close(); listView(key); }); };
-    openDlg(h('h2', { text: (id ? 'Edit ' : 'Add ') + R.one }), form);
+    openDlg(h('h2', { text: (id ? 'Edit ' : copyOf ? 'Duplicate ' : 'Add ') + R.one }), copyOf ? h('p', { class: 'muted', text: 'This is a copy. Change what you need and tap Create. Pictures are not copied, so add them again if needed. It is saved as a draft / inactive.' }) : '', form);
   } catch (e) { toast(e.message); }
 }
 
@@ -371,7 +414,20 @@ async function messagesView() {
   const q = h('input', { type: 'search', placeholder: 'Search messages…', 'aria-label': 'Search messages' }); q.value = st.q;
   const sel = h('select', { 'aria-label': 'Filter' }, [['', 'All'], ['unread', 'Unread'], ['read', 'Read']].map(([v, t]) => h('option', { value: v, text: t }))); sel.value = st.status;
   const body = h('div');
-  render(h('h2', { text: 'Messages' }), h('div', { class: 'toolbar' }, q, sel), body);
+  const markAll = h('button', { class: 'btn', type: 'button', text: 'Mark all as read' }), csvBtn = h('button', { class: 'btn', type: 'button', text: 'Download (.csv)' });
+  markAll.onclick = async () => {
+    try { const un = (await all('messages')).filter((x) => !x.is_read); if (!un.length) return toast('No unread messages'); await Promise.all(un.map((x) => updateDoc(doc(db, 'messages', x.id), { is_read: true }))); toast(un.length + ' marked as read'); load(); unreadBadge(); } catch (e) { toast(e.message); }
+  };
+  csvBtn.onclick = async () => {
+    try {
+      const cell = (v) => { let t = String(v == null ? '' : v); if (/^[=+\-@\t\r]/.test(t)) t = "'" + t; return '"' + t.replace(/"/g, '""') + '"'; };
+      const rows = (await all('messages')).sort((a, b) => ms(b.created_at) - ms(a.created_at));
+      const lines = [['Date', 'Name', 'Email', 'Subject', 'Message', 'Read']].concat(rows.map((x) => [iso(x.created_at), x.name, x.email, x.subject, x.message, x.is_read ? 'yes' : 'no'])).map((r) => r.map(cell).join(','));
+      const a = h('a', { href: URL.createObjectURL(new Blob(['\ufeff' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' })), download: 'messages-' + new Date().toISOString().slice(0, 10) + '.csv' });
+      document.body.append(a); a.click(); a.remove(); toast('Downloaded ' + rows.length + ' messages');
+    } catch (e) { toast(e.message); }
+  };
+  render(h('h2', { text: 'Messages' }), h('div', { class: 'toolbar' }, q, sel, markAll, csvBtn), body);
   const load = async () => {
     try {
       const { data, meta } = await api('/admin/messages?' + new URLSearchParams({ page: st.page, per_page: 15, q: st.q, status: st.status }));
@@ -390,9 +446,14 @@ async function messagesView() {
 async function openMsg(id, refresh) {
   const m = (await api('/admin/messages/' + id)).data;
   if (!m.is_read) { await api('/admin/messages/' + id, { method: 'PATCH', body: { is_read: true } }); m.is_read = true; refresh(); }
+  const phone = (String(m.message).match(/\+?\d[\d\s().-]{7,}\d/) || [])[0], tgm = String(m.message).match(/(?:^|[\s(])@([A-Za-z0-9_]{5,32})\b/), tg = tgm && tgm[1];
+  let wa = phone ? phone.replace(/\D/g, '') : ''; if (/^0\d{9}$/.test(wa)) wa = '251' + wa.slice(1); if (wa.length < 9 || wa.length > 15) wa = '';
   const toggle = h('button', { class: 'btn', onclick: async () => { await api('/admin/messages/' + id, { method: 'PATCH', body: { is_read: !m.is_read } }); dlg.close(); refresh(); } }, 'Mark as ' + (m.is_read ? 'unread' : 'read'));
   openDlg(h('h2', { text: m.subject }), h('p', { class: 'muted', text: `${m.sender_name} <${m.sender_email}> · ${m.created_at}` }), h('div', { class: 'msgbody', text: m.message }),
-    h('p', {}, h('a', { class: 'btn primary', href: 'mailto:' + encodeURIComponent(m.sender_email).replace('%40', '@') + '?subject=' + encodeURIComponent('Re: ' + m.subject) }, 'Reply by email'), ' ', toggle));
+    h('p', { class: 'msgact' }, h('a', { class: 'btn primary', href: 'mailto:' + encodeURIComponent(m.sender_email).replace('%40', '@') + '?subject=' + encodeURIComponent('Re: ' + m.subject) }, 'Reply by email'), ' ',
+      wa ? h('a', { class: 'btn', target: '_blank', rel: 'noopener noreferrer', href: 'https://wa.me/' + wa + '?text=' + encodeURIComponent('Hello ' + m.sender_name + ', thank you for your message (' + m.subject + ').') }, 'Reply on WhatsApp') : '', ' ',
+      tg ? h('a', { class: 'btn', target: '_blank', rel: 'noopener noreferrer', href: 'https://t.me/' + tg }, 'Reply on Telegram') : '', ' ',
+      h('button', { class: 'btn', type: 'button', onclick: async () => { try { await navigator.clipboard.writeText(m.sender_email); toast('Email copied'); } catch { toast('Could not copy'); } } }, 'Copy email'), ' ', toggle));
 }
 
 function accountView() {
@@ -463,8 +524,8 @@ async function route() {
 }
 window.addEventListener('hashchange', route);
 
-function showLogin(msg = '') { $('#app').hidden = true; $('#login').hidden = false; $('#loginMsg').textContent = msg; }
-async function showApp() { try { localStorage.setItem('noStats', '1'); } catch {} $('#login').hidden = true; $('#app').hidden = false; await route(); }
+function showLogin(msg = '') { clearTimeout(idleT); clearTimeout(warnT); $('#app').hidden = true; $('#login').hidden = false; $('#loginMsg').textContent = msg; }
+async function showApp() { try { localStorage.setItem('noStats', '1'); } catch {} $('#login').hidden = true; $('#app').hidden = false; armIdle(); await route(); }
 $('#loginForm').onsubmit = async (e) => {
   e.preventDefault();
   const f = e.target, btn = f.querySelector('button'); btn.disabled = true; $('#loginMsg').textContent = '';
@@ -474,6 +535,15 @@ $('#loginForm').onsubmit = async (e) => {
 $('#logout').onclick = async () => { try { await api('/admin/logout', { method: 'POST' }); } catch {} catFlush(); showLogin(); };
 const catFlush = () => { catCache = null; Object.keys(state).forEach((k) => delete state[k]); };
 
+// Auto log-out after 20 minutes without activity (warning at 19 minutes).
+let idleT, warnT, lastAct = Date.now(); const IDLE = 20 * 60e3;
+async function idleOut() { try { await au.signOut(auth); } catch {} catFlush(); showLogin('You were logged out after 20 minutes without activity. Please log in again.'); }
+function armIdle() {
+  lastAct = Date.now(); clearTimeout(idleT); clearTimeout(warnT); if ($('#app').hidden) return;
+  warnT = setTimeout(() => toast('You will be logged out in 1 minute because of no activity.'), IDLE - 60e3); idleT = setTimeout(idleOut, IDLE);
+}
+['pointerdown', 'keydown', 'touchstart', 'scroll'].forEach((ev) => window.addEventListener(ev, armIdle, { passive: true }));
+document.addEventListener('visibilitychange', () => { if (!document.hidden && !$('#app').hidden && Date.now() - lastAct > IDLE) idleOut(); });
 (async function init() {
   try { await api('/admin/me'); showApp(); } catch { showLogin(); }
 })();

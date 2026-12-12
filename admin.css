@@ -26,3 +26,12 @@ dialog{width:min(680px,94vw);max-height:92vh;border:1px solid var(--line);border
 .topn{margin:6px 0 0;padding-left:22px}.topn li{margin:4px 0}
 
 img.th{width:44px;height:44px;object-fit:cover;border-radius:8px;display:block}
+
+.head{display:flex;flex-wrap:wrap;align-items:center;gap:10px}.head h2{margin:0;flex:1 1 auto}
+.reorder{list-style:none;padding:0;margin:14px 0}
+.reorder li{display:flex;align-items:center;gap:8px;padding:10px 12px;margin-bottom:8px;border:1px solid var(--line);border-radius:12px;background:var(--card)}
+.reorder .grip{cursor:grab;touch-action:none;font-size:1.4rem;line-height:1;padding:6px 10px;user-select:none;-webkit-user-select:none;color:var(--muted)}
+.reorder .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.reorder li.drag{opacity:.75;border-color:var(--accent);box-shadow:0 8px 24px rgba(0,0,0,.35)}
+.msgact{display:flex;flex-wrap:wrap;gap:8px}.msgact .btn{text-decoration:none}
+.toolbar{flex-wrap:wrap}

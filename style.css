@@ -191,3 +191,10 @@ dialog.sh{width:min(440px,94vw)}.sh-url{word-break:break-all;font-size:.85rem;ma
 .intro-stage iframe,.intro-stage video{position:absolute;inset:0;width:100%;height:100%;border:0;background:#000}.intro-cap{margin:6px 0 0}
 .l-pct{float:right;font-weight:700;color:var(--accent)}
 .aw-img{width:100%;height:150px;object-fit:cover;border-radius:10px;border:1px solid var(--line);cursor:zoom-in}
+
+.post-cover{display:block;width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:12px;margin:0 0 12px}
+#dBody .post-cover{max-height:320px}
+.privacy{font-size:.8rem;margin:10px 0 0;max-width:70ch}
+
+#galLess{margin-left:6px}
+#projects select,#projects input{max-width:100%;box-sizing:border-box}
