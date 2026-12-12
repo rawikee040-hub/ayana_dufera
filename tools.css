@@ -1,0 +1,14 @@
+/* Free tools page (tools.html) */
+.tl{padding-top:28px;max-width:760px}.tl h1{margin:0 0 6px;font-size:clamp(1.6rem,5vw,2.3rem)}
+.tl-grid{display:grid;gap:18px;margin-top:20px}
+.tool{padding:18px}.tool h2{margin:0 0 4px;font-size:1.2rem}.tool>.muted{margin:0 0 12px}
+.tool label{display:grid;gap:4px;font-weight:600;font-size:.92rem}
+.tool input,.tool select{font:inherit;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--bg2);color:var(--text);width:100%;min-width:0}
+.tool .row{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));margin-bottom:10px}
+.tool .btns{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0}
+.tool .out{margin:12px 0 0;padding:14px;border-radius:12px;background:var(--bg2);border:1px solid var(--line);font-weight:600;line-height:1.7}
+.tool .out b{color:var(--accent);font-size:1.15em}.tool .bad{color:#ff7b7b}
+.crs{display:grid;grid-template-columns:1.4fr 1fr 1fr auto;gap:8px;align-items:end;margin-bottom:8px}
+.crs button{padding:10px 12px}
+@media(max-width:520px){.crs{grid-template-columns:1fr 1fr;}.crs>:first-child{grid-column:1/-1}.crs button{grid-column:auto}}
+.tool small{color:var(--muted)}

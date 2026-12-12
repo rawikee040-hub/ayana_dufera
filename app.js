@@ -4,6 +4,7 @@ import { db, fs } from './fb.js';
 import * as cfg from './firebase-config.js';
 import { tx } from './i18n.js';
 import { countVisit } from './stats.js';
+import { openShare } from './share.js';
 const { collection, getDocs, getDoc, doc, query, where, addDoc, serverTimestamp, setDoc, increment } = fs;
 // Visitor statistics (Google Analytics via Firebase). View them in Firebase console > Analytics.
 if (!new URLSearchParams(location.search).has('demo') && !['localhost', '127.0.0.1'].includes(location.hostname)) {
@@ -29,7 +30,7 @@ function h(tag, attrs = {}, ...kids) {
   kids.flat().forEach((c) => { if (c != null && c !== false) e.append(c.nodeType ? c : document.createTextNode(c)); });
   return e;
 }
-const safe = (u) => { try { const x = new URL(u, location.href); return ['http:', 'https:'].includes(x.protocol) ? x.href : null; } catch { return null; } };
+const safe = (u) => { if (u == null || !String(u).trim()) return null; try { const x = new URL(String(u).trim(), location.href); return ['http:', 'https:'].includes(x.protocol) ? x.href : null; } catch { return null; } };
 const LANG = () => document.documentElement.lang;
 // Translated field of a record: uses title_om / title_am ... when filled in Admin, otherwise the English text.
 const loc = (o, k) => (o && (o[k + '_' + LANG()] || o[k])) || '';
@@ -55,7 +56,7 @@ const demo = {
 };
 
 const PUB = { '/skills': ['skills', 'active'], '/education': ['education', 'published'], '/certificates': ['certificates', 'published'], '/experience': ['experience', 'published'],
-  '/testimonials': ['testimonials', 'active'], '/posts': ['posts', 'published'], '/services': ['services', 'active'], '/social-links': ['socialLinks', 'active'], '/gallery': ['gallery', 'active'], '/project-categories': ['categories', null] };
+  '/testimonials': ['testimonials', 'active'], '/posts': ['posts', 'published'], '/services': ['services', 'active'], '/social-links': ['socialLinks', 'active'], '/gallery': ['gallery', 'active'], '/journey': ['journey', 'active'], '/learning': ['learning', 'active'], '/awards': ['awards', 'active'], '/project-categories': ['categories', null] };
 const rows = async (c, status) => (await getDocs(status ? query(collection(db, c), where('status', '==', status)) : collection(db, c))).docs.map((d) => ({ id: d.id, ...d.data() }));
 const str = (v) => String(v || '');
 let projectCache = null;
@@ -187,6 +188,7 @@ function renderProfile(p) {
   [['Career interests', 'career_interests', 'careerP'], ['Professional goals', 'professional_goals', 'goalsP'], ['Current status', 'current_status'], ['Location', 'location']]
     .forEach(([t, k, id]) => { const v = p[k]; if (v) about.push(h('h3', { text: t, 'data-pk': k, 'data-en': t }), h('p', id ? { id, text: v } : { text: v })); });
   applyContentLang();
+  renderIntro(p);
   about.length ? $('#aboutBox').replaceChildren(...about) : empty($('#aboutBox'), 'No information added yet.');
 
   const info = [];
@@ -222,7 +224,7 @@ function projectCard(p) {
   const thumb = h('div', { class: 'thumb' });
   if (p.thumbnail_url) thumb.style.backgroundImage = `url("${encodeURI(p.thumbnail_url)}")`;
   return h('a', { class: 'card', href: 'project.html?id=' + encodeURIComponent(p.id), 'aria-label': 'View details: ' + loc(p, 'title') },
-    thumb, p.featured && h('span', { class: 'badge-feat', text: '★ ' + tx('d_featured') }), p.category_name && h('span', { class: 'muted', text: p.category_name }), h('h3', { text: loc(p, 'title') }),
+    thumb, p.featured && h('span', { class: 'badge-feat', text: '★ ' + tx('d_featured') }), (p.live_demo_url || p.demo_logins) && h('span', { class: 'badge-demo', text: '▶ ' + tx('d_live') }), p.category_name && h('span', { class: 'muted', text: p.category_name }), h('h3', { text: loc(p, 'title') }),
     loc(p, 'short_description') && h('p', { class: 'muted', text: loc(p, 'short_description') }),
     h('div', { class: 'chips' }, (p.technologies || []).map((t) => h('span', { class: 'chip', text: t }))));
 }
@@ -385,7 +387,7 @@ function galMedia(it) {
   }
   return p ? { kind: 'photo', src: p, thumb: p } : null;
 }
-let galItems = [], galCur = [], galFilter = 'all', galShown = 12, gvI = 0;
+let galItems = [], galCur = [], galFilter = 'all', galShown = 1, gvI = 0;   // starts with ONE item; "Show more" reveals the rest
 const gv = $('#gv'), gvStage = $('#gvStage');
 function renderGallery(list) {
   galItems = (list || []).map((it) => ({ it, m: galMedia(it) })).filter((x) => x.m)
@@ -400,8 +402,9 @@ function drawGallery() {
   if (hasP && hasV) [['all', 'g_all'], ['photo', 'g_photos'], ['video', 'g_videos']].forEach(([k, t]) => tabs.append(h('button', { class: 'chip-btn' + (galFilter === k ? ' on' : ''), type: 'button', 'aria-pressed': String(galFilter === k), onclick: () => { galFilter = k; galShown = 12; drawGallery(); } }, tx(t))));
   else galFilter = 'all';
   galCur = galItems.filter((x) => galFilter === 'all' || (galFilter === 'photo') === (x.m.kind === 'photo'));
-  $('#galBox').replaceChildren(...galCur.slice(0, galShown).map(galTile));
-  $('#galMore').hidden = galCur.length <= galShown;
+  const box = $('#galBox'); box.replaceChildren(...galCur.slice(0, galShown).map(galTile));
+  box.classList.toggle('one', galShown === 1 && galCur.length > 1);
+  const left = Math.max(0, galCur.length - galShown), more = $('#galMore'); more.hidden = left <= 0; more.textContent = tx('g_more') + ' (' + left + ')';
 }
 function galTile(x) {
   const { it, m } = x, title = loc(it, 'title');
@@ -411,7 +414,7 @@ function galTile(x) {
   if (m.kind === 'ext') return h('a', { class: 'g-tile', href: m.src, target: '_blank', rel: 'noopener noreferrer', 'aria-label': title || tx('g_videos') }, kids);
   return h('button', { class: 'g-tile', type: 'button', 'aria-label': title || tx('n_gallery'), onclick: () => openGv(galCur.indexOf(x)) }, kids);
 }
-$('#galMore').onclick = () => { galShown += 12; drawGallery(); };
+$('#galMore').onclick = () => { galShown = galShown < 12 ? 12 : galShown + 12; drawGallery(); };
 document.addEventListener('langchange', () => { if (galItems.length) drawGallery(); });
 function showGv(i) {
   if (!galCur.length) return;
@@ -434,6 +437,44 @@ gv.addEventListener('keydown', (e) => { if (e.key === 'ArrowLeft') showGv(gvI - 
 let gvX = 0;
 gv.addEventListener('touchstart', (e) => { gvX = e.changedTouches[0].clientX; }, { passive: true });
 gv.addEventListener('touchend', (e) => { if (/^(VIDEO|IFRAME)$/.test(e.target.tagName)) return; const dx = e.changedTouches[0].clientX - gvX; if (Math.abs(dx) > 50 && galCur.length > 1) showGv(gvI + (dx < 0 ? 1 : -1)); }, { passive: true });
+
+$('#shareBtn').onclick = () => openShare({ url: location.origin + location.pathname, title: document.title, text: (document.querySelector('#hTag')?.textContent || '').trim() || document.title });
+
+// ---- intro video (30-60 sec), journey timeline, currently learning, awards ----
+function renderIntro(p) {
+  const box = $('#introVideo'), v = p.intro_video_url ? safe(p.intro_video_url) : null;
+  if (!v) { box.hidden = true; return; }
+  const yt = v.match(YT), file = /\.(mp4|webm|mov|m4v)([?#]|$)/i.test(v), poster = p.intro_video_poster_url || (yt ? `https://i.ytimg.com/vi/${yt[1]}/hqdefault.jpg` : '');
+  const bg = poster ? h('img', { src: poster, alt: '', loading: 'lazy' }) : file ? h('video', { src: v + '#t=0.5', preload: 'metadata', muted: '', playsinline: '', 'aria-hidden': 'true' }) : h('span', { class: 'g-ph' });
+  const kids = [bg, h('span', { class: 'intro-ico', 'aria-hidden': 'true', text: '▶' })];
+  const start = () => box.querySelector('.intro-stage').replaceChildren(yt
+    ? h('iframe', { src: `https://www.youtube-nocookie.com/embed/${yt[1]}?autoplay=1&rel=0&playsinline=1`, allow: 'autoplay; encrypted-media; picture-in-picture; fullscreen', allowfullscreen: '', title: tx('i_watch') })
+    : h('video', { src: v, controls: '', autoplay: '', playsinline: '', poster: poster || null }));
+  const play = (yt || file) ? h('button', { class: 'intro-play', type: 'button', 'aria-label': tx('i_watch'), onclick: start }, kids)
+    : h('a', { class: 'intro-play', href: v, target: '_blank', rel: 'noopener noreferrer', 'aria-label': tx('i_watch') }, kids);   // other sites (Facebook, TikTok...) open in a new tab
+  box.replaceChildren(h('div', { class: 'intro-stage' }, play), h('p', { class: 'muted intro-cap', text: tx('i_watch') })); box.hidden = false;
+}
+let extras = null;
+function renderExtras() {
+  if (!extras) return;
+  const gone = (id) => { document.getElementById(id)?.remove(); document.querySelector('a[href="#' + id + '"]')?.remove(); };
+  const fill = (id, boxId, list, build) => { if (!list || !list.length) return gone(id); const box = document.getElementById(boxId); if (box) box.replaceChildren(...list.map(build)); };
+  fill('journey', 'journeyBox', extras.journey, (x) => h('div', { class: 'card' },
+    str(x.when) && h('p', { class: 'muted when', text: x.when }), h('h3', { text: (x.icon ? x.icon + ' ' : '') + (loc(x, 'title') || x.title) }), loc(x, 'description') && h('p', { text: loc(x, 'description') })));
+  fill('learning', 'learnBox', extras.learning, (x) => {
+    const pr = parseFloat(x.progress), has = Number.isFinite(pr) && str(x.progress) !== '', pct = Math.max(0, Math.min(100, pr));
+    return h('div', { class: 'card' }, h('h3', {}, loc(x, 'topic') || x.topic, has && h('span', { class: 'l-pct', text: Math.round(pct) + '%' })),
+      loc(x, 'note') && h('p', { class: 'muted', text: loc(x, 'note') }),
+      has && h('div', { class: 'bar-track', role: 'progressbar', 'aria-label': loc(x, 'topic') || x.topic, 'aria-valuenow': Math.round(pct), 'aria-valuemin': 0, 'aria-valuemax': 100 }, h('div', { class: 'bar-fill', style: `--w:${pct}%` })),
+      link(tx('d_view') + ' ↗', x.link_url, 'btn ghost'));
+  });
+  fill('awards', 'awardBox', extras.awards, (x) => {
+    const ttl = loc(x, 'title') || x.title, img = x.image_url ? h('img', { class: 'aw-img', src: x.image_url, alt: ttl, loading: 'lazy', tabindex: '0', onclick: () => openLb([{ src: x.image_url, alt: ttl }], 0), onkeydown: (e) => { if (e.key === 'Enter') e.target.click(); } }) : null;
+    return h('div', { class: 'card' }, img, h('h3', { text: '🏆 ' + ttl }), (x.issuer || x.year) && h('p', { class: 'muted', text: [x.issuer, x.year].filter(Boolean).join(' · ') }),
+      loc(x, 'description') && h('p', { text: loc(x, 'description') }), link(tx('d_view') + ' ↗', x.link_url, 'btn ghost'));
+  });
+}
+document.addEventListener('langchange', () => { renderExtras(); const c = document.querySelector('.intro-cap'); if (c) c.textContent = tx('i_watch'); });
 
 // ---- contact form ----
 const form = $('#form');
@@ -517,6 +558,7 @@ qform.addEventListener('submit', async (e) => {
   renderProfile(profile); renderSettings(settings, profile); renderSkills(skills);
   (cats || []).forEach((c) => $('#cat').append(h('option', { value: c.id, text: c.category_name })));
   renderRest(edu, certs, exp, svc, soc); renderTestimonials(testi); renderBlog(posts); safeGet('/gallery').then(renderGallery);
+  Promise.all(['/journey', '/learning', '/awards'].map((p) => safeGet(p))).then(([j, l, a]) => { extras = { journey: j, learning: l, awards: a }; renderExtras(); });
   await loadProjects();
   renderStats({ projects: projectCache ? projectCache.length : 0, skills: (skills || []).length, certs: ((certs && certs.data) || certs || []).length, exp: (exp || []).length });
   const openFromHash = () => { const m = location.hash.match(/^#project-(.+)$/), n = location.hash.match(/^#post-(.+)$/); if (m) location.replace('project.html?id=' + encodeURIComponent(decodeURIComponent(m[1]))); else if (n) openPost(decodeURIComponent(n[1])); };

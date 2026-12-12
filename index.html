@@ -29,7 +29,7 @@
 <header class="nav"><div class="wrap bar">
   <a class="brand" href="#home" id="brand">Portfolio</a>
   <nav id="links" aria-label="Main">
-    <a href="#home" data-i18n="n_home">Home</a><a href="#about" data-i18n="n_about">About</a><a href="#skills" data-i18n="n_skills">Skills</a><a href="#projects" data-i18n="n_projects">Projects</a><a href="#gallery" data-i18n="n_gallery">Gallery</a><a href="#education" data-i18n="n_education">Education</a><a href="#certificates" data-i18n="n_certificates">Certificates</a><a href="#experience" data-i18n="n_experience">Experience</a><a href="#services" data-i18n="n_services">Services</a><a href="#blog" data-i18n="n_blog">Blog</a><a href="#testimonials" data-i18n="n_testimonials">Testimonials</a><a href="#contact" data-i18n="n_contact">Contact</a>
+    <a href="#home" data-i18n="n_home">Home</a><a href="#about" data-i18n="n_about">About</a><a href="#journey" data-i18n="n_journey">Journey</a><a href="#skills" data-i18n="n_skills">Skills</a><a href="#projects" data-i18n="n_projects">Projects</a><a href="#gallery" data-i18n="n_gallery">Gallery</a><a href="tools.html" data-i18n="n_tools">Tools</a><a href="#education" data-i18n="n_education">Education</a><a href="#certificates" data-i18n="n_certificates">Certificates</a><a href="#awards" data-i18n="n_awards">Awards</a><a href="#experience" data-i18n="n_experience">Experience</a><a href="#services" data-i18n="n_services">Services</a><a href="#blog" data-i18n="n_blog">Blog</a><a href="#testimonials" data-i18n="n_testimonials">Testimonials</a><a href="#contact" data-i18n="n_contact">Contact</a>
   </nav>
   <select id="langSel" class="lang" aria-label="Language"><option value="en">English</option><option value="om">Afaan Oromoo</option><option value="am">አማርኛ</option></select>
   <button id="themeBtn" class="icon-btn" aria-label="Switch light/dark theme">&#9680;</button>
@@ -49,6 +49,7 @@
       <a class="btn primary" href="#projects" data-i18n="b_view">View Projects</a>
       <a class="btn" id="cvBtn" href="" hidden data-i18n="b_cv">Download CV</a>
       <a class="btn ghost" href="#contact" data-i18n="b_contact">Contact Me</a>
+      <button class="btn ghost" id="shareBtn" type="button" data-i18n="n_share">Share this site</button>
     </div>
     <div class="social" id="hSocial"></div>
   </div>
@@ -62,9 +63,11 @@
   <div class="stat" id="st_exp" hidden><b data-n="0">0</b><span data-i18n="n_experience">Experience</span></div>
 </div></section>
 
-<section id="about" class="wrap"><h2 data-i18n="h_about">About Me</h2><div class="about" id="aboutBox"><p class="muted">Loading…</p></div><p><a class="btn ghost" href="resume.html" data-i18n="b_resume">Printable resume</a></p></section>
+<section id="about" class="wrap"><h2 data-i18n="h_about">About Me</h2><div id="introVideo" class="intro" hidden></div><div class="about" id="aboutBox"><p class="muted">Loading…</p></div><p><a class="btn ghost" href="resume.html" data-i18n="b_resume">Printable resume</a></p></section>
+<section id="journey" class="wrap"><h2 data-i18n="h_journey">My Journey</h2><div id="journeyBox" class="timeline"><p class="muted">Loading…</p></div></section>
 <section id="skills" class="wrap"><h2 data-i18n="h_skills">Technical Skills</h2><div id="skillsBox" class="grid"><p class="muted">Loading…</p></div></section>
 
+<section id="learning" class="wrap"><h2 data-i18n="h_learning">Currently Learning</h2><div id="learnBox" class="grid"><p class="muted">Loading…</p></div></section>
 <section id="projects" class="wrap"><h2 data-i18n="n_projects">Projects</h2>
   <div class="toolbar">
     <label class="sr" for="q">Search projects</label>
@@ -78,7 +81,7 @@
 <section id="gallery" class="wrap"><h2 data-i18n="n_gallery">Gallery</h2>
   <div id="gTabs" class="gtabs" role="group" aria-label="Filter"></div>
   <div id="galBox" class="gal"><p class="muted">Loading…</p></div>
-  <p><button id="galMore" class="btn ghost" type="button" hidden data-i18n="g_more">Show more</button></p>
+  <p><button id="galMore" class="btn ghost" type="button" hidden>Show more</button></p>
 </section>
 
 <section id="github" class="wrap" hidden><h2>Latest on GitHub</h2><div id="ghBox" class="grid"></div></section>
@@ -86,6 +89,7 @@
 <section id="education" class="wrap"><h2 data-i18n="n_education">Education</h2><div id="eduBox" class="timeline"><p class="muted">Loading…</p></div></section>
 <section id="certificates" class="wrap"><h2 data-i18n="n_certificates">Certificates</h2><div id="certBox" class="grid"><p class="muted">Loading…</p></div></section>
 <section id="experience" class="wrap"><h2 data-i18n="n_experience">Experience</h2><div id="expBox" class="timeline"><p class="muted">Loading…</p></div></section>
+<section id="awards" class="wrap"><h2 data-i18n="n_awards">Awards</h2><div id="awardBox" class="grid"><p class="muted">Loading…</p></div></section>
 <section id="services" class="wrap"><h2 data-i18n="n_services">Services</h2><div id="svcBox" class="grid"><p class="muted">Loading…</p></div></section>
 
 <section id="blog" class="wrap"><h2 data-i18n="n_blog">Blog</h2><div id="blogBox" class="grid"><p class="muted">Loading…</p></div></section>

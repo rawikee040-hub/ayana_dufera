@@ -21,7 +21,7 @@ const _rc = Element.prototype.replaceChildren; Element.prototype.replaceChildren
 function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('show'), 2800); }
 
 // ---- Firestore-backed data layer (same call shapes the dashboard UI uses) ----
-const COL = { skills: 'skills', projects: 'projects', 'project-categories': 'categories', education: 'education', certificates: 'certificates', experience: 'experience', services: 'services', 'social-links': 'socialLinks', testimonials: 'testimonials', posts: 'posts', gallery: 'gallery' };
+const COL = { skills: 'skills', projects: 'projects', 'project-categories': 'categories', education: 'education', certificates: 'certificates', experience: 'experience', services: 'services', 'social-links': 'socialLinks', testimonials: 'testimonials', posts: 'posts', gallery: 'gallery', journey: 'journey', learning: 'learning', awards: 'awards' };
 const out = (data, meta) => ({ success: true, data, meta });
 const fail = (msg, errors = {}) => Object.assign(new Error(msg), { errors });
 const iso = (v) => (v && v.toDate ? v.toDate().toLocaleString() : v);
@@ -158,6 +158,7 @@ const RES = {
     ...TR('problem_statement', 'Problem statement', { t: 'textarea', rows: 3 }), ...TR('objectives', 'Objectives', { t: 'textarea', rows: 3 }), ...TR('main_functionalities', 'Main functionalities', { t: 'textarea', rows: 3 }),
     S('technologies', 'Technologies (comma separated)'), S('category_id', 'Category', { t: 'select', opts: 'cats' }), S('completion_date', 'Completion date', { t: 'date' }),
     S('github_url', 'GitHub URL', { t: 'url' }), S('live_demo_url', 'Live demo URL', { t: 'url' }),
+    S('demo_logins', 'Demo logins, one per line:  Role | username | password   (shown PUBLICLY on the project page. Use demo accounts only, never real passwords)', { t: 'textarea', rows: 4 }), S('demo_note', 'Demo note (optional, e.g. "Data resets every night. Try adding a student.")'),
     S('status', 'Status', { t: 'select', opts: STATUS_DP }), S('featured', 'Featured project', { t: 'checkbox' }), S('thumbnail', 'Thumbnail image (auto-resized)', { t: 'file', accept: 'image/jpeg,image/png,image/webp' }), S('images_text', 'Screenshot image URLs (one per line)', { t: 'textarea', rows: 3 })] },
   'project-categories': { label: 'Categories', one: 'category', cols: ['category_name', 'description'], fields: [S('category_name', 'Name', { req: 1 }), S('description', 'Description')] },
   education: { label: 'Education', one: 'record', cols: ['degree', 'institution_name', 'academic_status', 'status'], status: STATUS_DP, fields: [
@@ -178,6 +179,19 @@ const RES = {
     S('responsibilities', 'Responsibilities', { t: 'textarea', rows: 3 }), S('achievements', 'Achievements', { t: 'textarea', rows: 3 }), S('status', 'Status', { t: 'select', opts: STATUS_DP })] },
   services: { label: 'Services', one: 'service', cols: ['service_title', 'display_order', 'status'], status: STATUS_AI, fields: [
     S('service_title', 'Title', { req: 1 }), S('description', 'Description', { t: 'textarea', rows: 3 }), ...TR('service_title', 'Title'), ...TR('description', 'Description', { t: 'textarea', rows: 3 }), S('package_price', 'Package price (e.g. From 15,000 ETB)'), S('features', 'Included in the package (one item per line)', { t: 'textarea', rows: 4 }), S('delivery_time', 'Delivery time (e.g. 2-4 weeks)'), S('technologies', 'Technologies (comma separated)'), S('icon', 'Icon (optional)'),
+    S('display_order', 'Display order', { t: 'number' }), S('status', 'Status', { t: 'select', opts: STATUS_AI })] },
+  journey: { label: 'My Journey', one: 'milestone', cols: ['when', 'title', 'display_order', 'status'], status: STATUS_AI, fields: [
+    S('when', 'When (e.g. 2019 or Sept 2021)', { req: 1 }), S('icon', 'Emoji (optional, e.g. 🎓 💻 🏆 🚀)'), S('title', 'Title', { req: 1 }), ...TR('title', 'Title'),
+    S('description', 'Your story (what happened, what you learned)', { t: 'textarea', rows: 3 }), ...TR('description', 'Story', { t: 'textarea', rows: 3 }),
+    S('display_order', 'Order (1 = first/oldest, 2, 3 …)', { t: 'number' }), S('status', 'Status', { t: 'select', opts: STATUS_AI })] },
+  learning: { label: 'Currently Learning', one: 'topic', cols: ['topic', 'progress', 'display_order', 'status'], status: STATUS_AI, fields: [
+    S('topic', 'What are you learning?', { req: 1 }), ...TR('topic', 'Topic'), S('progress', 'Progress % (optional, 0 to 100)', { t: 'number' }),
+    S('note', 'Short note (optional, e.g. "Building a small API")'), ...TR('note', 'Note'), S('link_url', 'Link to the course or resource (optional)', { t: 'url' }),
+    S('display_order', 'Display order', { t: 'number' }), S('status', 'Status', { t: 'select', opts: STATUS_AI })] },
+  awards: { label: 'Awards', one: 'award', cols: ['title', 'issuer', 'year', 'status'], status: STATUS_AI, fields: [
+    S('title', 'Award title', { req: 1 }), ...TR('title', 'Title'), S('issuer', 'Given by (school, company, contest)'), S('year', 'Year (e.g. 2024)'),
+    S('description', 'Why you received it (optional)', { t: 'textarea', rows: 3 }), ...TR('description', 'Description', { t: 'textarea', rows: 3 }),
+    S('image', 'Photo of the award or certificate (optional, auto-resized)', { t: 'file', accept: 'image/jpeg,image/png,image/webp' }), S('link_url', 'Link (optional)', { t: 'url' }),
     S('display_order', 'Display order', { t: 'number' }), S('status', 'Status', { t: 'select', opts: STATUS_AI })] },
   gallery: { label: 'Gallery', one: 'item', cols: ['photo_url', 'title', 'media_type', 'status'], status: STATUS_AI, fields: [
     S('media_type', 'Type', { t: 'select', opts: ['photo', 'video'] }),
@@ -206,7 +220,8 @@ const PROFILE = [S('full_name', 'Full name', { req: 1 }), S('professional_title'
   S('professional_goals', 'Professional goals', { t: 'textarea', rows: 2 }), S('professional_goals_om', 'Professional goals in Afaan Oromoo (optional)', { t: 'textarea', rows: 2 }), S('professional_goals_am', 'Professional goals in Amharic (optional)', { t: 'textarea', rows: 2 }), S('current_status', 'Current status'),
   S('email', 'Public email', { t: 'email' }), S('phone', 'Phone'), S('location', 'Location'), S('github_url', 'GitHub URL', { t: 'url' }), S('linkedin_url', 'LinkedIn URL', { t: 'url' }),
   S('profile_image', 'Profile photo (round picture)', { t: 'file', accept: IMG }), S('open_to_work', 'Show the green "Open to work" badge', { t: 'checkbox' }), S('availability_text', 'Badge text (e.g. Open to work, Available for internships)'), S('hire_url', 'Hire me button link (e.g. Calendly or Telegram link). Empty = use my Telegram/WhatsApp or the contact form', { t: 'url' }),
-  S('cover_image', 'Background photo (behind the top of your site, wide photo works best)', { t: 'file', accept: IMG }), S('cover_style', 'Background style', { t: 'select', opts: ['full background', 'banner (Facebook style)'] }), S('cover_position', 'Background photo: which part to show', { t: 'select', opts: ['top', 'center', 'bottom'] }), S('cv_url', 'CV file URL (e.g. cv.pdf uploaded to this repo, or a Drive link)')];
+  S('cover_image', 'Background photo (behind the top of your site, wide photo works best)', { t: 'file', accept: IMG }), S('cover_style', 'Background style', { t: 'select', opts: ['full background', 'banner (Facebook style)'] }), S('cover_position', 'Background photo: which part to show', { t: 'select', opts: ['top', 'center', 'bottom'] }), S('cv_url', 'CV file URL (e.g. cv.pdf uploaded to this repo, or a Drive link)'),
+  S('intro_video_url', 'Intro video link, 30 to 60 seconds (YouTube link works best, use Unlisted; or a video file in your repo, e.g. videos/intro.mp4). Leave empty to hide.'), S('intro_video_poster', 'Intro video cover picture (optional)', { t: 'file', accept: IMG })];
 const SETTINGS = [S('site_name', 'Website name'), S('professional_title', 'Professional title'), S('contact_email', 'Contact email', { t: 'email' }), S('footer_text', 'Footer text', { t: 'textarea', rows: 2 }),
   S('meta_description', 'SEO description', { t: 'textarea', rows: 2 }), S('meta_keywords', 'SEO keywords'), S('default_theme', 'Default theme', { t: 'select', opts: ['dark', 'light'] })];
 
@@ -297,7 +312,7 @@ listView.load = async (key, body, st) => {
   } catch (e) { body.replaceChildren(h('p', { class: 'bad', text: e.message })); }
 };
 async function del(key, r) {
-  const name = r.title || r.skill_name || r.degree || r.certificate_name || r.job_title || r.service_title || r.platform_name || r.category_name || 'this record';
+  const name = r.title || r.topic || r.skill_name || r.degree || r.certificate_name || r.job_title || r.service_title || r.platform_name || r.category_name || 'this record';
   if (!confirm(`Delete "${name}"? This cannot be undone.`)) return;
   try { await api(`/admin/${key}/${r.id}`, { method: 'DELETE' }); toast('Deleted'); listView.load(key, $('#view > div:last-child'), state[key]); } catch (e) { toast(e.message); }
 }
@@ -404,7 +419,7 @@ function accountView() {
 }
 
 // ---- routing & auth ----
-const PAGES = [['dashboard', 'Overview'], ['profile', 'Profile'], ['skills', 'Skills'], ['projects', 'Projects'], ['gallery', 'Gallery'], ['project-categories', 'Categories'], ['education', 'Education'],
+const PAGES = [['dashboard', 'Overview'], ['profile', 'Profile'], ['skills', 'Skills'], ['projects', 'Projects'], ['gallery', 'Gallery'], ['journey', 'Journey'], ['learning', 'Learning'], ['awards', 'Awards'], ['project-categories', 'Categories'], ['education', 'Education'],
   ['certificates', 'Certificates'], ['experience', 'Experience'], ['services', 'Services'], ['testimonials', 'Testimonials'], ['posts', 'Blog'], ['social-links', 'Social Links'], ['messages', 'Messages'], ['settings', 'Settings'], ['account', 'Account']];
 $('#nav').replaceChildren(...PAGES.map(([k, t]) => h('a', { href: '#/' + k, 'data-k': k, text: t })));
 

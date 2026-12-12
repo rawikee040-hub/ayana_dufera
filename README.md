@@ -66,3 +66,29 @@ Admin > Gallery.
 - Photos stored by the dashboard live in the database (free plan: 50,000 reads a day, each visitor loads every gallery item once). For 40+ photos or heavy promotion, put the photos in your GitHub repo (gallery/ folder) and give the file name in "photo file in your GitHub repo" instead: faster and no database reads.
 - IMPORTANT: publish the new firestore.rules (it adds the gallery collection), otherwise visitors see no gallery.
 - Share the direct link https://YOURNAME.github.io/ayana_dufera/#gallery when promoting.
+
+Gallery default: visitors first see ONE item (the first by Display order, then newest). "Show more (N)" reveals 12, then 12 more each press. Give the item you want to show first a small Display order (e.g. 0) and the others bigger numbers.
+
+## L. Free tools page (tools.html)
+Ethiopian <-> Gregorian date converter, GPA/CGPA calculator and VAT calculator, in English, Afaan Oromoo and Amharic. Linked from the main menu ("Tools") and added to sitemap.xml. Everything runs in the visitor's browser; nothing is stored or sent.
+Share https://YOURNAME.github.io/ayana_dufera/tools.html directly (Telegram channels, school groups): each tool is also a good way for people to find your site on Google.
+New files: tools.html, tools.js, tools.css.
+
+## M. Live demos with demo login
+Admin > Projects > (project) has two new fields:
+- Demo logins: one per line as  Role | username | password  (example: Admin | admin@demo | Demo#123). Each project page then shows a "Try the live demo" box with a Copy button for every username and password, plus your Live demo button.
+- Demo note: one line, e.g. "Data resets every night."
+Project cards with a live demo get a "Live demo" tag.
+SAFETY: these fields are PUBLIC (everyone can read a published project). Create separate demo accounts with fake data and the lowest permissions on your demo copy, never your real admin password, and reset the demo data regularly. Do not point a demo at your real school or military data.
+
+## N. Easy sharing
+"Share this site" (home page), "Share" (project pages and tools page) opens a panel with: the phone's own Share, WhatsApp, Telegram, Facebook, LinkedIn, X, Email, Copy link and a QR code you can download as PNG for posters, flyers and business cards. The QR code is made inside the browser with the bundled qr-lib.js (MIT license); no outside service is used.
+New files: share.js, qr-lib.js.
+
+## O. Intro video, My Journey, Currently Learning, Awards
+- Intro video: Admin > Profile > "Intro video link" (30-60 sec). YouTube Unlisted link works best; a video file in your repo (videos/intro.mp4, under ~25 MB) also works. It shows as a cover picture with a play button at the top of About Me and only loads when tapped (saves data). Optional cover picture field.
+- My Journey: Admin > Journey. One milestone per row: When (2019), Emoji, Title, Story. Set Order 1, 2, 3 ... (oldest first).
+- Currently Learning: Admin > Learning. Topic, optional progress %, note and link.
+- Awards: Admin > Awards. Title, giver, year, optional photo of the award and link.
+Each section (and its menu link) hides itself while it has no items.
+IMPORTANT: publish the new firestore.rules (adds journey, learning, awards).

@@ -18,6 +18,9 @@ service cloud.firestore {
     match /posts/{id}        { allow read: if visible() || isAdmin(); allow write: if isAdmin(); }
     match /services/{id}     { allow read: if visible() || isAdmin(); allow write: if isAdmin(); }
     match /gallery/{id}      { allow read: if visible() || isAdmin(); allow write: if isAdmin(); }
+    match /journey/{id}      { allow read: if visible() || isAdmin(); allow write: if isAdmin(); }
+    match /learning/{id}     { allow read: if visible() || isAdmin(); allow write: if isAdmin(); }
+    match /awards/{id}       { allow read: if visible() || isAdmin(); allow write: if isAdmin(); }
     match /socialLinks/{id}  { allow read: if visible() || isAdmin(); allow write: if isAdmin(); }
 
     // Anonymous counters: anyone may add exactly +1 to ONE number field; only the admin can read, reset or delete.

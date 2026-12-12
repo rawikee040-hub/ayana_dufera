@@ -2,6 +2,7 @@
 import { db, fs } from './fb.js';
 import { tx } from './i18n.js';
 import { countVisit, countProject } from './stats.js';
+import { openShare } from './share.js';
 const { collection, getDocs, getDoc, doc, query, where } = fs;
 const $ = (s) => document.querySelector(s);
 const root = document.documentElement;
@@ -16,7 +17,7 @@ function h(tag, attrs = {}, ...kids) {
   return e;
 }
 const str = (v) => String(v || '');
-const safe = (u) => { try { const x = new URL(u, location.href); return ['http:', 'https:'].includes(x.protocol) ? x.href : null; } catch { return null; } };
+const safe = (u) => { if (u == null || !String(u).trim()) return null; try { const x = new URL(String(u).trim(), location.href); return ['http:', 'https:'].includes(x.protocol) ? x.href : null; } catch { return null; } };
 const loc = (o, k) => (o && (o[k + '_' + root.lang] || o[k])) || '';
 const fmt = (d) => { if (!d) return ''; const dt = new Date(d + 'T00:00:00'), l = root.lang; try { return dt.toLocaleDateString(l === 'en' ? undefined : l, { year: 'numeric', month: 'long' }); } catch { return dt.toLocaleDateString(undefined, { year: 'numeric', month: 'long' }); } };
 const link = (label, url, cls) => { const u = safe(url); return u ? h('a', { href: u, target: '_blank', rel: 'noopener noreferrer', class: cls, text: label }) : null; };
@@ -92,8 +93,19 @@ function render() {
     h('div', { class: 'shots' }, shots.map((i) => h('img', { src: i.url, alt: i.alt_text || title + ' screenshot', loading: 'lazy' })))) : null;
   const meta = [P.completion_date && tx('d_completed', 'Completed') + ': ' + fmt(P.completion_date)].filter(Boolean);
 
-  const shareBtn = h('button', { class: 'btn ghost', type: 'button', onclick: async (e) => { const u = location.href; try { if (navigator.share) await navigator.share({ title, url: u }); else { await navigator.clipboard.writeText(u); e.target.textContent = tx('d_copied', 'Link copied ✓'); } } catch {} } }, tx('d_share'));
+  const shareBtn = h('button', { class: 'btn ghost', type: 'button', onclick: () => openShare({ url: location.href, title, text: short || title }) }, tx('d_share'));
   const live = link(tx('d_demo'), P.live_demo_url, 'btn primary'), repo = link(tx('d_repo'), P.github_url, 'btn');
+
+  // Demo box: "Role | username | password" per line (public demo accounts only).
+  const logins = str(P.demo_logins).split('\n').map((l) => l.split('|').map((x) => x.trim())).filter((c) => c.length >= 3 && c[1] && c[2]);
+  const copy = (txt, btn) => async () => { try { await navigator.clipboard.writeText(txt); } catch { const i = h('input', { value: txt }); document.body.append(i); i.select(); try { document.execCommand('copy'); } catch {} i.remove(); } const old = btn.textContent; btn.textContent = tx('d_ok'); setTimeout(() => { btn.textContent = old; }, 1500); };
+  const cp = (txt) => { const b = h('button', { class: 'btn sm ghost', type: 'button', 'aria-label': tx('d_copy') }, tx('d_copy')); b.onclick = copy(txt, b); return b; };
+  const demoBox = (live || logins.length) ? h('section', { class: 'card demo-box' }, h('h2', { text: '▶ ' + tx('d_try') }),
+    str(P.demo_note).trim() && h('p', { text: P.demo_note }),
+    logins.length ? h('div', { class: 'tbl' }, h('table', {}, h('thead', {}, h('tr', {}, [tx('d_role'), tx('d_user'), tx('d_pass')].map((x) => h('th', { text: x })))),
+      h('tbody', {}, logins.map(([role, user, pass]) => h('tr', {}, h('td', { text: role }), h('td', {}, h('code', { text: user }), ' ', cp(user)), h('td', {}, h('code', { text: pass }), ' ', cp(pass))))))) : null,
+    logins.length && h('p', { class: 'muted', text: tx('d_public') }),
+    live && h('p', {}, link(tx('d_demo') + ' ↗', P.live_demo_url, 'btn primary'))) : null;
 
   const i = ALL.findIndex((p) => p.id === P.id), prev = i > 0 ? ALL[i - 1] : null, next = i >= 0 && i < ALL.length - 1 ? ALL[i + 1] : null;
   const nav = (prev || next) ? h('nav', { class: 'pj-nav', 'aria-label': tx('d_more', 'More projects') },
@@ -111,6 +123,7 @@ function render() {
     h('div', { class: 'chips' }, (P.technologies || []).map((t) => h('span', { class: 'chip', text: t }))),
     meta.length ? h('div', { class: 'pj-meta' }, meta.map((m) => h('span', { text: m }))) : null,
     h('div', { class: 'cta' }, live, repo, shareBtn),
+    demoBox,
     heroEl,
     sec(tx('d_overview'), loc(P, 'full_description')), sec(tx('d_problem'), loc(P, 'problem_statement')), sec(tx('d_objectives'), loc(P, 'objectives')), sec(tx('d_func'), loc(P, 'main_functionalities')),
     gallery, nav, rel].filter(Boolean));
