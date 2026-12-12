@@ -644,3 +644,6 @@ tform.addEventListener('submit', async (e) => {
     document.querySelectorAll('section.wrap').forEach((s) => { s.classList.add('reveal'); io.observe(s); });
   }
 })();
+
+// Keep anchor links from hiding under the sticky menu bar (its height changes when a long name wraps the buttons to a second row).
+(() => { const nav = document.querySelector('.nav'); if (!nav || !('ResizeObserver' in window)) return; new ResizeObserver(() => document.documentElement.style.setProperty('--navh', (nav.offsetHeight + 12) + 'px')).observe(nav); })();

@@ -15,10 +15,11 @@ const hits = new Map();   // simple per-isolate rate limit (best effort; resets 
 export default {
   async fetch(req, env) {
     const origin = req.headers.get('Origin') || '';
-    const cors = { 'Access-Control-Allow-Origin': env.ALLOWED_ORIGIN, 'Access-Control-Allow-Methods': 'POST, OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type', 'Vary': 'Origin' };
+    const allowed = String(env.ALLOWED_ORIGIN || '').trim().replace(/\/+$/, '');   // tolerate a trailing slash or spaces in the variable
+    const cors = { 'Access-Control-Allow-Origin': allowed || 'null', 'Access-Control-Allow-Methods': 'POST, OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type', 'Vary': 'Origin' };
     const reply = (code, body) => new Response(body, { status: code, headers: cors });
     if (req.method === 'OPTIONS') return reply(204, null);
-    if (req.method !== 'POST' || origin !== env.ALLOWED_ORIGIN) return reply(403, 'forbidden');
+    if (req.method !== 'POST' || !allowed || origin !== allowed) return reply(403, 'forbidden');
 
     const ip = req.headers.get('CF-Connecting-IP') || 'x', now = Date.now();
     const recent = (hits.get(ip) || []).filter((t) => now - t < 10 * 60 * 1000);
