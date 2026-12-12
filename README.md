@@ -140,8 +140,10 @@ Changed: admin.js, tools.js, tools.css. New: scripts/watch-tax-law.mjs, .github/
 
 ## Learn page (learn.html)
 A page where visitors learn from you. You write everything yourself in Admin > Learn (nothing is copied from other sites). Three types:
-- **guide**: an article. Blank line = new paragraph, `## ` = heading, `- ` = bullet points, `1. ` = numbered list, `> ` = tip box. Web addresses become links.
+- **guide**: an article. Blank line = new paragraph, `## ` = heading, `- ` = bullet points, `1. ` = numbered list, `> ` = tip box, a line with only three backticks (```) starts and ends a code box. Web addresses become links.
 - **path**: a list of steps to follow. One per line: `Step name | link` (the link is optional).
 - **download**: a free file. Upload the file (e.g. cv-template.pdf) to the GitHub repo and type its name in "file".
 Set Status = published to show it. Oromo and Amharic versions are optional fields on each lesson. The short introduction at the top is in Admin > Settings. The "Join my community" button appears automatically if you have a Telegram or WhatsApp link in Social Links.
 After adding this, publish the new firestore.rules (it adds the `lessons` collection). The daily "Build share pages" run also creates a real page for each guide so Google and WhatsApp previews can find it.
+
+Pictures in lessons: put a line like `![What the picture shows](first-page.png)` on its own where you want the picture (upload first-page.png to the GitHub repo, or use a full https address). The text in the brackets is shown under the picture. Each lesson can also have a cover image (upload box in Admin > Learn).

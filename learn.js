@@ -47,6 +47,10 @@ async function load() {
   ready = true;
 }
 
+// Pictures: a file name from your repo (e.g. first-page.png) or a full https address. A cover image uploaded in Admin is stored as a data: address.
+const imgSrc = (u, allowData) => { u = str(u).trim(); if (allowData && /^data:image\/(jpeg|png|webp);base64,/.test(u)) return u; return safe(u); };
+const thumb = (p) => { const u = imgSrc(p.image_url, true); if (!u) return null; const d = h('div', { class: 'thumb', role: 'img', 'aria-label': loc(p, 'title') }); d.style.backgroundImage = `url("${u.replace(/"/g, '%22')}")`; return d; };
+
 // ---------- text formatting for guides ----------
 // Blank line = new paragraph.  "## text" = heading.  Lines starting "- " = bullets, "1. " = numbered list.  "> text" = tip box.  Web addresses become links.
 function inline(text) {
@@ -58,9 +62,11 @@ function inline(text) {
   if (last < text.length) out.push(text.slice(last));
   return out;
 }
-function body(text) {
+const IMG = /^!\[([^\]]*)\]\(([^)\s]+)\)$/;   // ![what the picture shows](file-or-address)
+function blocks(text) {
   return str(text).split(/\n{2,}/).map((b) => b.trim()).filter(Boolean).map((b) => {
     const lines = b.split('\n').map((l) => l.trim()).filter(Boolean);
+    if (lines.every((l) => IMG.test(l))) return lines.map((l) => { const [, alt, src] = l.match(IMG), u = imgSrc(src); return u ? h('figure', { class: 'ln-fig' }, h('a', { href: u, target: '_blank', rel: 'noopener noreferrer' }, h('img', { src: u, alt, loading: 'lazy' })), alt && h('figcaption', { text: alt })) : null; });
     if (/^##\s+/.test(lines[0])) { const head = h('h2', {}, inline(lines[0].replace(/^##\s+/, ''))); const rest = lines.slice(1).join('\n'); return rest ? [head, h('p', {}, inline(rest))] : head; }
     if (lines.every((l) => /^[-*•]\s+/.test(l))) return h('ul', {}, lines.map((l) => h('li', {}, inline(l.replace(/^[-*•]\s+/, '')))));
     if (lines.every((l) => /^\d+[.)]\s+/.test(l))) return h('ol', {}, lines.map((l) => h('li', {}, inline(l.replace(/^\d+[.)]\s+/, '')))));
@@ -68,21 +74,25 @@ function body(text) {
     return h('p', {}, inline(lines.join('\n')));
   }).flat();
 }
+// A line with only ``` starts and ends a code box (spaces and blank lines inside are kept exactly).
+function body(text) {
+  return str(text).replace(/\r/g, '').split(/^[ \t]*```[^\n]*$/m).flatMap((part, i) => (i % 2 ? [h('pre', {}, h('code', { text: part.replace(/^\n+|\s+$/g, '') }))] : blocks(part)));
+}
 const mins = (p) => Math.max(1, Math.round(str(loc(p, 'content')).split(/\s+/).filter(Boolean).length / 200));
 const levelChip = (p) => (['beginner', 'intermediate', 'advanced'].includes(p.level) ? h('span', { class: 'chip', text: t(p.level) }) : null);
 
 // ---------- list ----------
 function pathCard(p) {
   const steps = str(loc(p, 'steps') || p.steps).split('\n').map((l) => l.trim()).filter(Boolean).map((l) => { const [name, ...rest] = l.split('|'); return { name: name.trim(), url: safe(rest.join('|').trim()) }; }).filter((s) => s.name);
-  return h('div', { class: 'card ln-path' }, h('div', { class: 'ln-meta' }, levelChip(p), steps.length ? h('span', { class: 'muted', text: steps.length + ' ' + t('steps') }) : null),
+  return h('div', { class: 'card ln-path' }, thumb(p), h('div', { class: 'ln-meta' }, levelChip(p), steps.length ? h('span', { class: 'muted', text: steps.length + ' ' + t('steps') }) : null),
     h('h3', { text: loc(p, 'title') }), loc(p, 'summary') && h('p', { class: 'muted', text: loc(p, 'summary') }),
     steps.length ? h('ol', {}, steps.map((s) => h('li', {}, h('span', { text: s.name }), s.url ? h('a', { href: s.url, target: '_blank', rel: 'noopener noreferrer', text: t('open') + ' ↗' }) : null))) : null);
 }
 const guideCard = (p) => h('a', { class: 'card', href: '#g-' + encodeURIComponent(p.id), 'aria-label': loc(p, 'title') },
-  h('div', { class: 'ln-meta' }, levelChip(p), h('span', { class: 'muted', text: mins(p) + ' ' + t('min') })), h('h3', { text: loc(p, 'title') }), loc(p, 'summary') && h('p', { class: 'muted', text: loc(p, 'summary') }));
+  thumb(p), h('div', { class: 'ln-meta' }, levelChip(p), h('span', { class: 'muted', text: mins(p) + ' ' + t('min') })), h('h3', { text: loc(p, 'title') }), loc(p, 'summary') && h('p', { class: 'muted', text: loc(p, 'summary') }));
 function dlCard(p) {
   const u = safe(p.file_url);
-  return h('div', { class: 'card' }, h('h3', { text: loc(p, 'title') }), loc(p, 'summary') && h('p', { class: 'muted', text: loc(p, 'summary') }),
+  return h('div', { class: 'card' }, thumb(p), h('h3', { text: loc(p, 'title') }), loc(p, 'summary') && h('p', { class: 'muted', text: loc(p, 'summary') }),
     u ? h('a', { class: 'btn primary', href: u, target: '_blank', rel: 'noopener noreferrer', download: '', text: t('download') }) : null);
 }
 function renderList() {
@@ -103,7 +113,7 @@ function renderGuide(id) {
   const title = loc(p, 'title'); document.title = title + ' | ' + ($('#brand').textContent || 'Portfolio');
   v.className = 'ln-article';
   v.replaceChildren(h('p', {}, h('a', { class: 'back', href: '#', text: t('all') })),
-    h('div', { class: 'ln-meta' }, levelChip(p), h('span', { class: 'muted', text: mins(p) + ' ' + t('min') })), h('h1', { text: title }), loc(p, 'summary') && h('p', { class: 'muted', text: loc(p, 'summary') }),
+    h('div', { class: 'ln-meta' }, levelChip(p), h('span', { class: 'muted', text: mins(p) + ' ' + t('min') })), h('h1', { text: title }), imgSrc(p.image_url, true) && h('img', { class: 'ln-cover', src: imgSrc(p.image_url, true), alt: title }), loc(p, 'summary') && h('p', { class: 'muted', text: loc(p, 'summary') }),
     ...body(loc(p, 'content') || loc(p, 'summary')),
     h('div', { class: 'cta' }, h('button', { class: 'btn ghost', type: 'button', text: t('share'), onclick: () => openShare({ url: location.href, title }) })));
 }
