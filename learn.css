@@ -1,0 +1,16 @@
+/* Learn page (learn.html) */
+.ln{padding-top:28px;max-width:860px}.ln h1{margin:0 0 6px;font-size:clamp(1.7rem,5vw,2.4rem)}
+.ln section{margin-top:34px}.ln section h2{font-size:1.35rem}
+.ln-grid{display:grid;gap:16px}
+.ln .card h3{font-size:1.1rem}
+.ln-path ol{margin:6px 0 0;padding:0;list-style:none;display:grid;gap:8px;counter-reset:s}
+.ln-path li{counter-increment:s;display:flex;gap:12px;align-items:center;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--bg2)}
+.ln-path li::before{content:counter(s);flex:0 0 28px;height:28px;border-radius:50%;display:grid;place-items:center;font-weight:700;font-size:.9rem;color:#fff;background:linear-gradient(135deg,var(--accent),var(--accent2))}
+.ln-path li span{flex:1;min-width:0}.ln-path li a{font-weight:600;white-space:nowrap}
+.ln-com{flex-direction:row;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:14px}.ln-com h2{margin:0}.ln-com h2::after{display:none}.ln-com p{margin:4px 0 0}
+a.card .btn{align-self:flex-start;margin-top:4px}
+.ln-meta{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:2px 0 8px}
+.ln-article h1{margin:6px 0 10px}.ln-article h2{font-size:1.35rem;margin:1.6em 0 .5em}.ln-article h2::after{width:32px;height:3px}
+.ln-article p{margin:0 0 1em;white-space:pre-line}.ln-article ul,.ln-article ol{margin:0 0 1em;padding-left:1.3em;display:grid;gap:6px}
+.ln-article blockquote{margin:0 0 1em;padding:12px 16px;border-left:4px solid var(--accent);background:var(--bg2);border-radius:0 12px 12px 0}
+.ln-article .cta{margin-top:26px}

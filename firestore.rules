@@ -31,6 +31,7 @@ service cloud.firestore {
     match /gallery/{id}      { allow read: if visible() || isAdmin(); allow write: if isAdmin(); }
     match /journey/{id}      { allow read: if visible() || isAdmin(); allow write: if isAdmin(); }
     match /learning/{id}     { allow read: if visible() || isAdmin(); allow write: if isAdmin(); }
+    match /lessons/{id}      { allow read: if visible() || isAdmin(); allow write: if isAdmin(); }
     match /awards/{id}       { allow read: if visible() || isAdmin(); allow write: if isAdmin(); }
     match /socialLinks/{id}  { allow read: if visible() || isAdmin(); allow write: if isAdmin(); }
 

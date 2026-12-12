@@ -137,3 +137,11 @@ Changed: admin.js, tools.js, tools.css. New: scripts/watch-tax-law.mjs, .github/
 - The Overview page reminds you when your last backup from this device is older than 30 days. Keep the file somewhere other than the phone (Telegram "Saved messages", Google Drive).
 - Restore uses your admin login, so it also needs the same firestore.rules that you already published (no change to the rules).
 - New file: backup.js (upload it with the others). Changed: admin.js, admin.css.
+
+## Learn page (learn.html)
+A page where visitors learn from you. You write everything yourself in Admin > Learn (nothing is copied from other sites). Three types:
+- **guide**: an article. Blank line = new paragraph, `## ` = heading, `- ` = bullet points, `1. ` = numbered list, `> ` = tip box. Web addresses become links.
+- **path**: a list of steps to follow. One per line: `Step name | link` (the link is optional).
+- **download**: a free file. Upload the file (e.g. cv-template.pdf) to the GitHub repo and type its name in "file".
+Set Status = published to show it. Oromo and Amharic versions are optional fields on each lesson. The short introduction at the top is in Admin > Settings. The "Join my community" button appears automatically if you have a Telegram or WhatsApp link in Social Links.
+After adding this, publish the new firestore.rules (it adds the `lessons` collection). The daily "Build share pages" run also creates a real page for each guide so Google and WhatsApp previews can find it.

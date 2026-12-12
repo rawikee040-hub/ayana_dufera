@@ -22,7 +22,7 @@ const _rc = Element.prototype.replaceChildren; Element.prototype.replaceChildren
 function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('show'), 2800); }
 
 // ---- Firestore-backed data layer (same call shapes the dashboard UI uses) ----
-const COL = { skills: 'skills', projects: 'projects', 'project-categories': 'categories', education: 'education', certificates: 'certificates', experience: 'experience', services: 'services', 'social-links': 'socialLinks', testimonials: 'testimonials', faqs: 'faqs', posts: 'posts', gallery: 'gallery', journey: 'journey', learning: 'learning', awards: 'awards' };
+const COL = { skills: 'skills', projects: 'projects', 'project-categories': 'categories', education: 'education', certificates: 'certificates', experience: 'experience', services: 'services', 'social-links': 'socialLinks', testimonials: 'testimonials', faqs: 'faqs', posts: 'posts', gallery: 'gallery', journey: 'journey', learning: 'learning', learn: 'lessons', awards: 'awards' };
 const out = (data, meta) => ({ success: true, data, meta });
 const fail = (msg, errors = {}) => Object.assign(new Error(msg), { errors });
 const iso = (v) => (v && v.toDate ? v.toDate().toLocaleString() : v);
@@ -194,6 +194,16 @@ const RES = {
     S('topic', 'What are you learning?', { req: 1 }), ...TR('topic', 'Topic'), S('progress', 'Progress % (optional, 0 to 100)', { t: 'number' }),
     S('note', 'Short note (optional, e.g. "Building a small API")'), ...TR('note', 'Note'), S('link_url', 'Link to the course or resource (optional)', { t: 'url' }),
     S('display_order', 'Display order', { t: 'number' }), S('status', 'Status', { t: 'select', opts: STATUS_AI })] },
+  learn: { label: 'Learn', one: 'lesson', cols: ['title', 'kind', 'display_order', 'status'], status: STATUS_DP, fields: [
+    S('kind', 'Type (guide = an article, path = a list of steps to follow, download = a file)', { t: 'select', opts: ['guide', 'path', 'download'], req: 1 }),
+    S('title', 'Title', { req: 1 }), ...TR('title', 'Title'),
+    S('summary', 'Short summary (shown on the card)', { t: 'textarea', rows: 2 }), ...TR('summary', 'Short summary', { t: 'textarea', rows: 2 }),
+    S('level', 'Level (optional)', { t: 'select', opts: ['beginner', 'intermediate', 'advanced'] }),
+    S('content', 'GUIDE TEXT. Blank line = new paragraph. Start a line with ## for a heading, "- " for bullet points, "1. " for numbers, "> " for a tip box. Web addresses become links.', { t: 'textarea', rows: 12 }),
+    ...TR('content', 'Guide text', { t: 'textarea', rows: 8 }),
+    S('steps', 'PATH STEPS, one per line: Step name | link (the link is optional)', { t: 'textarea', rows: 6 }), ...TR('steps', 'Path steps', { t: 'textarea', rows: 4 }),
+    S('file_url', 'DOWNLOAD: file name or link (e.g. cv-template.pdf uploaded to this repo)'),
+    S('display_order', 'Display order', { t: 'number' }), S('status', 'Status', { t: 'select', opts: STATUS_DP })] },
   awards: { label: 'Awards', one: 'award', cols: ['title', 'issuer', 'year', 'status'], status: STATUS_AI, fields: [
     S('title', 'Award title', { req: 1 }), ...TR('title', 'Title'), S('issuer', 'Given by (school, company, contest)'), S('year', 'Year (e.g. 2024)'),
     S('description', 'Why you received it (optional)', { t: 'textarea', rows: 3 }), ...TR('description', 'Description', { t: 'textarea', rows: 3 }),
@@ -232,7 +242,7 @@ const PROFILE = [S('full_name', 'Full name', { req: 1 }), S('professional_title'
   S('profile_image', 'Profile photo (round picture)', { t: 'file', accept: IMG }), S('open_to_work', 'Show the green "Open to work" badge', { t: 'checkbox' }), S('availability_text', 'Badge text (e.g. Open to work, Available for internships)'), S('hire_url', 'Hire me button link (e.g. Calendly or Telegram link). Empty = use my Telegram/WhatsApp or the contact form', { t: 'url' }),
   S('cover_image', 'Background photo (behind the top of your site, wide photo works best)', { t: 'file', accept: IMG }), S('cover_style', 'Background style', { t: 'select', opts: ['full background', 'banner (Facebook style)'] }), S('cover_position', 'Background photo: which part to show', { t: 'select', opts: ['top', 'center', 'bottom'] }), S('cv_url', 'CV file URL (e.g. cv.pdf uploaded to this repo, or a Drive link)'),
   S('intro_video_url', 'Intro video link, 30 to 60 seconds (YouTube link works best, use Unlisted; or a video file in your repo, e.g. videos/intro.mp4). Leave empty to hide.'), S('intro_video_poster', 'Intro video cover picture (optional)', { t: 'file', accept: IMG })];
-const SETTINGS = [S('site_name', 'Website name'), S('professional_title', 'Professional title'), S('contact_email', 'Contact email', { t: 'email' }), S('footer_text', 'Footer text', { t: 'textarea', rows: 2 }),
+const SETTINGS = [S('site_name', 'Website name'), S('learn_intro', 'Learn page: short introduction (optional)', { t: 'textarea', rows: 2 }), S('learn_intro_om', 'Learn page introduction in Afaan Oromoo (optional)', { t: 'textarea', rows: 2 }), S('learn_intro_am', 'Learn page introduction in Amharic (optional)', { t: 'textarea', rows: 2 }), S('professional_title', 'Professional title'), S('contact_email', 'Contact email', { t: 'email' }), S('footer_text', 'Footer text', { t: 'textarea', rows: 2 }),
   S('meta_description', 'SEO description', { t: 'textarea', rows: 2 }), S('meta_keywords', 'SEO keywords'), S('default_theme', 'Default theme', { t: 'select', opts: ['dark', 'light'] }),
   S('tax_brackets', 'TOOLS PAGE, income tax brackets (monthly). One per line: "up to amount | rate %". Last line: "above | rate %". Example: 2000 | 0   then 4000 | 15   ...   then above | 35. Empty = built-in rates.', { t: 'textarea', rows: 7 }),
   S('tax_pension_employee', 'Tools page: employee pension % (empty = 7)'), S('tax_pension_employer', 'Tools page: employer pension % (empty = 11)'), S('tax_effective', 'Tools page: rates valid from (shown to visitors, e.g. since July 2025, Proclamation 1395/2025)')];
@@ -530,7 +540,7 @@ function accountView() {
 }
 
 // ---- routing & auth ----
-const PAGES = [['dashboard', 'Overview'], ['profile', 'Profile'], ['skills', 'Skills'], ['projects', 'Projects'], ['gallery', 'Gallery'], ['journey', 'Journey'], ['learning', 'Learning'], ['awards', 'Awards'], ['project-categories', 'Categories'], ['education', 'Education'],
+const PAGES = [['dashboard', 'Overview'], ['profile', 'Profile'], ['skills', 'Skills'], ['projects', 'Projects'], ['gallery', 'Gallery'], ['journey', 'Journey'], ['learning', 'Learning'], ['learn', 'Learn'], ['awards', 'Awards'], ['project-categories', 'Categories'], ['education', 'Education'],
   ['certificates', 'Certificates'], ['experience', 'Experience'], ['services', 'Services'], ['testimonials', 'Testimonials'], ['faqs', 'FAQ'], ['posts', 'Blog'], ['social-links', 'Social Links'], ['messages', 'Messages'], ['settings', 'Settings'], ['account', 'Account']];
 $('#nav').replaceChildren(...PAGES.map(([k, t]) => h('a', { href: '#/' + k, 'data-k': k, text: t })));
 
