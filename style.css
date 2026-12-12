@@ -200,3 +200,12 @@ dialog.sh{width:min(440px,94vw)}.sh-url{word-break:break-all;font-size:.85rem;ma
 #projects select,#projects input{max-width:100%;box-sizing:border-box}
 
 .t-leave{margin:18px 0 0}#tdlg{width:min(560px,94vw)}
+
+.faq-item{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:0 16px;margin-bottom:10px}
+.faq-item summary{cursor:pointer;font-weight:700;padding:14px 0;list-style:none;display:flex;justify-content:space-between;gap:12px}
+.faq-item summary::-webkit-details-marker{display:none}.faq-item summary::after{content:'+';font-size:1.4rem;line-height:1;color:var(--accent)}
+.faq-item[open] summary::after{content:'\2212'}.faq-item p{margin:0 0 14px;color:var(--muted);white-space:pre-line}
+#sdlg{width:min(620px,94vw)}#sIn{width:100%;margin-top:8px}
+.s-res{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:8px;max-height:58vh;overflow:auto}
+.s-item{width:100%;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px;color:var(--text);cursor:pointer;display:grid;gap:2px;font:inherit}
+.s-item:hover,.s-item:focus-visible{border-color:var(--accent)}.s-type{font-size:.72rem;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--accent)}.s-item small{color:var(--muted)}

@@ -26,6 +26,7 @@ service cloud.firestore {
         && request.resource.data.created_at == request.time;
     }
     match /posts/{id}        { allow read: if visible() || isAdmin(); allow write: if isAdmin(); }
+    match /faqs/{id}         { allow read: if visible() || isAdmin(); allow write: if isAdmin(); }
     match /services/{id}     { allow read: if visible() || isAdmin(); allow write: if isAdmin(); }
     match /gallery/{id}      { allow read: if visible() || isAdmin(); allow write: if isAdmin(); }
     match /journey/{id}      { allow read: if visible() || isAdmin(); allow write: if isAdmin(); }

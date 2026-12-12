@@ -4,7 +4,7 @@
 // Dates are saved as { "__ts": "2026-12-12T08:00:00.000Z" } so a restore gives back the exact original date.
 export const BACKUP_FORMAT = 'ayana-portfolio-backup';
 // Every collection that holds YOUR content. (Visitor counters in stats/viewsDaily/projectViews are not content and are not saved.)
-export const BACKUP_COLLECTIONS = ['profile', 'settings', 'categories', 'skills', 'projects', 'education', 'certificates', 'experience', 'services', 'testimonials', 'posts', 'socialLinks', 'gallery', 'journey', 'learning', 'awards', 'messages'];
+export const BACKUP_COLLECTIONS = ['profile', 'settings', 'categories', 'skills', 'projects', 'education', 'certificates', 'experience', 'services', 'testimonials', 'faqs', 'posts', 'socialLinks', 'gallery', 'journey', 'learning', 'awards', 'messages'];
 const OK_ID = /^[A-Za-z0-9_-]{1,100}$/, ISO = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z$/, MAX_DOC = 950000;   // Firestore documents are limited to 1 MB
 const plain = (o) => o && typeof o === 'object' && !Array.isArray(o);
 

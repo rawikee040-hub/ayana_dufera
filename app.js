@@ -56,7 +56,7 @@ const demo = {
 };
 
 const PUB = { '/skills': ['skills', 'active'], '/education': ['education', 'published'], '/certificates': ['certificates', 'published'], '/experience': ['experience', 'published'],
-  '/testimonials': ['testimonials', 'active'], '/posts': ['posts', 'published'], '/services': ['services', 'active'], '/social-links': ['socialLinks', 'active'], '/gallery': ['gallery', 'active'], '/journey': ['journey', 'active'], '/learning': ['learning', 'active'], '/awards': ['awards', 'active'], '/project-categories': ['categories', null] };
+  '/testimonials': ['testimonials', 'active'], '/faqs': ['faqs', 'active'], '/posts': ['posts', 'published'], '/services': ['services', 'active'], '/social-links': ['socialLinks', 'active'], '/gallery': ['gallery', 'active'], '/journey': ['journey', 'active'], '/learning': ['learning', 'active'], '/awards': ['awards', 'active'], '/project-categories': ['categories', null] };
 const rows = async (c, status) => (await getDocs(status ? query(collection(db, c), where('status', '==', status)) : collection(db, c))).docs.map((d) => ({ id: d.id, ...d.data() }));
 const str = (v) => String(v || '');
 let projectCache = null;
@@ -554,6 +554,51 @@ qform.addEventListener('submit', async (e) => {
   finally { btn.disabled = false; }
 });
 
+// ---- FAQ (questions and answers; each opens and closes) ----
+let faqList = [];
+document.addEventListener('langchange', () => { if (faqList.length) renderFaq(faqList); });
+function renderFaq(list) {
+  const sec = $('#faq'), box = $('#faqBox'); if (!sec) return;
+  faqList = Array.isArray(list) ? list : [];
+  if (!faqList.length) { sec.remove(); document.querySelector('a[href="#faq"]')?.remove(); return; }
+  box.replaceChildren(...faqList.map((f) => h('details', { class: 'faq-item' }, h('summary', { text: loc(f, 'question') || f.question }), h('p', { text: loc(f, 'answer') || f.answer }))));
+  let ld = document.getElementById('faqld'); if (!ld) { ld = document.createElement('script'); ld.type = 'application/ld+json'; ld.id = 'faqld'; document.head.append(ld); }
+  ld.textContent = JSON.stringify({ '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: faqList.map((f) => ({ '@type': 'Question', name: f.question, acceptedAnswer: { '@type': 'Answer', text: f.answer } })) });
+}
+
+// ---- site-wide search (projects, articles, skills, certificates, services, education, experience, FAQ) ----
+let SRC = {};
+const sdlg = $('#sdlg'), sIn = $('#sIn'), sRes = $('#sRes'), sHint = $('#sHint');
+const asArr = (v) => (Array.isArray(v) ? v : v && Array.isArray(v.data) ? v.data : []);
+const titleOf = (o) => loc(o, 'title') || o.title || o.skill_name || o.certificate_name || loc(o, 'service_title') || o.degree || o.job_title || loc(o, 'question') || o.question || o.name || '';
+const blobOf = (o) => Object.entries(o).filter(([k]) => !/(_url|^id$|created_at|updated_at)$/.test(k)).map(([, v]) => (Array.isArray(v) ? v.filter((x) => typeof x === 'string').join(' ') : typeof v === 'string' && !v.startsWith('data:') && !/^https?:\/\//.test(v) ? v : '')).join(' ');
+function searchItems() {
+  const out = [], add = (type, sec, list, go) => asArr(list).forEach((o) => { const title = String(titleOf(o)); if (title) out.push({ type, sec, o, go, title, blob: (title + ' ' + blobOf(o)).toLowerCase() }); });
+  add('project', 'projects', projectCache, (o) => { location.href = 'project.html?id=' + encodeURIComponent(o.id); });
+  add('article', 'blog', SRC.posts, (o) => openPost(o.id));
+  add('skill', 'skills', SRC.skills); add('cert', 'certificates', SRC.certs); add('service', 'services', SRC.svc);
+  add('edu', 'education', SRC.edu); add('exp', 'experience', SRC.exp); add('faq', 'faq', SRC.faqs);
+  return out;
+}
+function runSearch() {
+  const q = sIn.value.trim().toLowerCase(); sRes.replaceChildren();
+  if (q.length < 2) { sHint.textContent = tx('s_hint'); return; }
+  const words = q.split(/\s+/);
+  const hits = searchItems().filter((it) => words.every((w) => it.blob.includes(w)))
+    .map((it) => ({ it, score: it.title.toLowerCase().includes(q) ? 0 : words.some((w) => it.title.toLowerCase().includes(w)) ? 1 : 2 }))
+    .sort((a, b) => a.score - b.score).slice(0, 30);
+  sHint.textContent = hits.length ? '' : tx('s_none');
+  sRes.replaceChildren(...hits.map(({ it }) => {
+    const o = it.o, snip = String(loc(o, 'short_description') || o.short_description || o.description || o.summary || loc(o, 'answer') || o.answer || o.issuing_organization || o.institution_name || o.organization_name || '').slice(0, 110);
+    return h('li', {}, h('button', { class: 's-item', type: 'button', onclick: () => { sdlg.close(); if (it.go) it.go(o); else document.getElementById(it.sec)?.scrollIntoView({ behavior: 'smooth', block: 'start' }); } },
+      h('span', { class: 's-type', text: tx('type_' + it.type) }), h('b', { text: it.title }), snip && h('small', { text: snip })));
+  }));
+}
+let sT; sIn.addEventListener('input', () => { clearTimeout(sT); sT = setTimeout(runSearch, 120); });
+$('#searchBtn').onclick = () => { sIn.value = ''; sRes.replaceChildren(); sHint.textContent = tx('s_hint'); sdlg.showModal(); sIn.focus(); };
+$('#sClose').onclick = () => sdlg.close();
+sdlg.addEventListener('click', (e) => { if (e.target === sdlg) sdlg.close(); });
+
 // ---- leave a testimonial (saved as "pending"; only shown after you approve it in the dashboard) ----
 const tdlg = $('#tdlg'), tform = $('#tform'); let tOpened = 0;
 $('#tLeave').onclick = () => { tform.reset(); $('#tMsg').textContent = ''; $('#tMsg').className = ''; tform.querySelectorAll('.err').forEach((x) => (x.textContent = '')); tOpened = Date.now(); tdlg.showModal(); };
@@ -583,13 +628,14 @@ tform.addEventListener('submit', async (e) => {
 // ---- init ----
 (async function init() {
   countVisit();
-  const [profile, settings, skills, cats, edu, certs, exp, svc, soc, testi, posts] = await Promise.all(
-    ['/profile', '/settings', '/skills', '/project-categories', '/education', '/certificates', '/experience', '/services', '/social-links', '/testimonials', '/posts'].map((p) => safeGet(p)));
+  const [profile, settings, skills, cats, edu, certs, exp, svc, soc, testi, posts, faqs] = await Promise.all(
+    ['/profile', '/settings', '/skills', '/project-categories', '/education', '/certificates', '/experience', '/services', '/social-links', '/testimonials', '/posts', '/faqs'].map((p) => safeGet(p)));
   renderProfile(profile); renderSettings(settings, profile); renderSkills(skills);
   (cats || []).forEach((c) => $('#cat').append(h('option', { value: c.id, text: c.category_name })));
-  renderRest(edu, certs, exp, svc, soc); renderTestimonials(testi); renderBlog(posts); safeGet('/gallery').then(renderGallery);
+  renderRest(edu, certs, exp, svc, soc); renderTestimonials(testi); renderFaq(faqs); renderBlog(posts); safeGet('/gallery').then(renderGallery);
   Promise.all(['/journey', '/learning', '/awards'].map((p) => safeGet(p))).then(([j, l, a]) => { extras = { journey: j, learning: l, awards: a }; renderExtras(); });
   await loadProjects();
+  SRC = { posts, skills, certs, svc, edu, exp, faqs };
   renderStats({ projects: projectCache ? projectCache.length : 0, skills: (skills || []).length, certs: ((certs && certs.data) || certs || []).length, exp: (exp || []).length });
   const openFromHash = () => { const m = location.hash.match(/^#project-(.+)$/), n = location.hash.match(/^#post-(.+)$/); if (m) location.replace('project.html?id=' + encodeURIComponent(decodeURIComponent(m[1]))); else if (n) openPost(decodeURIComponent(n[1])); };
   openFromHash(); window.addEventListener('hashchange', openFromHash);

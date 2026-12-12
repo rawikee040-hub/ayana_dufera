@@ -22,7 +22,7 @@ const _rc = Element.prototype.replaceChildren; Element.prototype.replaceChildren
 function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('show'), 2800); }
 
 // ---- Firestore-backed data layer (same call shapes the dashboard UI uses) ----
-const COL = { skills: 'skills', projects: 'projects', 'project-categories': 'categories', education: 'education', certificates: 'certificates', experience: 'experience', services: 'services', 'social-links': 'socialLinks', testimonials: 'testimonials', posts: 'posts', gallery: 'gallery', journey: 'journey', learning: 'learning', awards: 'awards' };
+const COL = { skills: 'skills', projects: 'projects', 'project-categories': 'categories', education: 'education', certificates: 'certificates', experience: 'experience', services: 'services', 'social-links': 'socialLinks', testimonials: 'testimonials', faqs: 'faqs', posts: 'posts', gallery: 'gallery', journey: 'journey', learning: 'learning', awards: 'awards' };
 const out = (data, meta) => ({ success: true, data, meta });
 const fail = (msg, errors = {}) => Object.assign(new Error(msg), { errors });
 const iso = (v) => (v && v.toDate ? v.toDate().toLocaleString() : v);
@@ -205,6 +205,9 @@ const RES = {
     S('title', 'Title', { req: 1 }), S('summary', 'Short summary (shown on the card)', { t: 'textarea', rows: 2 }), S('content', 'Article text (blank line = new paragraph)', { t: 'textarea', rows: 12, req: 1 }),
     S('cover', 'Cover image (optional, auto-resized; shown on the card and at the top of the article)', { t: 'file', accept: 'image/jpeg,image/png,image/webp' }),
     S('tags', 'Tags (comma separated)'), S('published_date', 'Date', { t: 'date' }), S('status', 'Status', { t: 'select', opts: STATUS_DP })] },
+  faqs: { label: 'FAQ', one: 'question', cols: ['question', 'display_order', 'status'], status: STATUS_AI, fields: [
+    S('question', 'Question', { req: 1 }), ...TR('question', 'Question'), S('answer', 'Answer', { t: 'textarea', rows: 5, req: 1 }), ...TR('answer', 'Answer', { t: 'textarea', rows: 5 }),
+    S('display_order', 'Display order', { t: 'number' }), S('status', 'Status', { t: 'select', opts: STATUS_AI })] },
   testimonials: { label: 'Testimonials', one: 'testimonial', cols: ['author_name', 'author_role', 'display_order', 'status'], status: STATUS_TS, fields: [
     S('author_name', 'Name', { req: 1 }), S('author_role', 'Role / company'), S('quote', 'Testimonial', { t: 'textarea', rows: 4, req: 1 }), ...TR('quote', 'Testimonial', { t: 'textarea', rows: 4 }),
     S('photo', 'Photo of the person (optional, auto-resized, round)', { t: 'file', accept: 'image/jpeg,image/png,image/webp' }),
@@ -519,7 +522,7 @@ function accountView() {
 
 // ---- routing & auth ----
 const PAGES = [['dashboard', 'Overview'], ['profile', 'Profile'], ['skills', 'Skills'], ['projects', 'Projects'], ['gallery', 'Gallery'], ['journey', 'Journey'], ['learning', 'Learning'], ['awards', 'Awards'], ['project-categories', 'Categories'], ['education', 'Education'],
-  ['certificates', 'Certificates'], ['experience', 'Experience'], ['services', 'Services'], ['testimonials', 'Testimonials'], ['posts', 'Blog'], ['social-links', 'Social Links'], ['messages', 'Messages'], ['settings', 'Settings'], ['account', 'Account']];
+  ['certificates', 'Certificates'], ['experience', 'Experience'], ['services', 'Services'], ['testimonials', 'Testimonials'], ['faqs', 'FAQ'], ['posts', 'Blog'], ['social-links', 'Social Links'], ['messages', 'Messages'], ['settings', 'Settings'], ['account', 'Account']];
 $('#nav').replaceChildren(...PAGES.map(([k, t]) => h('a', { href: '#/' + k, 'data-k': k, text: t })));
 
 async function unreadBadge() {
