@@ -14,7 +14,17 @@ service cloud.firestore {
     match /education/{id}    { allow read: if visible() || isAdmin(); allow write: if isAdmin(); }
     match /certificates/{id} { allow read: if visible() || isAdmin(); allow write: if isAdmin(); }
     match /experience/{id}   { allow read: if visible() || isAdmin(); allow write: if isAdmin(); }
-    match /testimonials/{id} { allow read: if visible() || isAdmin(); allow write: if isAdmin(); }
+    // Visitors may only CREATE a well-formed testimonial that is "pending" (hidden). Only the admin can approve, edit or delete.
+    match /testimonials/{id} {
+      allow read: if visible() || isAdmin();
+      allow write: if isAdmin();
+      allow create: if request.resource.data.keys().hasOnly(['author_name', 'author_role', 'quote', 'status', 'created_at'])
+        && request.resource.data.status == 'pending'
+        && request.resource.data.author_name is string && request.resource.data.author_name.size() >= 2 && request.resource.data.author_name.size() <= 100
+        && request.resource.data.author_role is string && request.resource.data.author_role.size() <= 100
+        && request.resource.data.quote is string && request.resource.data.quote.size() >= 15 && request.resource.data.quote.size() <= 600
+        && request.resource.data.created_at == request.time;
+    }
     match /posts/{id}        { allow read: if visible() || isAdmin(); allow write: if isAdmin(); }
     match /services/{id}     { allow read: if visible() || isAdmin(); allow write: if isAdmin(); }
     match /gallery/{id}      { allow read: if visible() || isAdmin(); allow write: if isAdmin(); }

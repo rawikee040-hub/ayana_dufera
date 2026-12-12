@@ -361,9 +361,9 @@ let testiList = null;
 document.addEventListener('langchange', () => { if (testiList) renderTestimonials(testiList); });
 function renderTestimonials(list) {
   const box = $('#testiBox');
-  if (!list || !list.length) return box.closest('section').remove(), document.querySelector('a[href="#testimonials"]')?.remove();
-  testiList = list;
-  box.replaceChildren(...list.map((t) => {
+  testiList = list || [];
+  if (!testiList.length) return box.replaceChildren(h('p', { class: 'muted', text: tx('t_none') }));
+  box.replaceChildren(...testiList.map((t) => {
     const av = h('div', { class: 'q-av', 'aria-hidden': 'true' });
     if (t.photo_url) av.style.backgroundImage = `url("${encodeURI(t.photo_url)}")`; else av.textContent = str(t.author_name).split(/\s+/).map((w) => w[0]).slice(0, 2).join('').toUpperCase();
     return h('figure', { class: 'card quote' }, h('blockquote', { text: '“' + (loc(t, 'quote') || t.quote) + '”' }),
@@ -550,6 +550,32 @@ qform.addEventListener('submit', async (e) => {
     const lines = ['Service: ' + service, 'Business type: ' + d.business, 'Budget: ' + (d.budget || '').trim().slice(0, 100), 'Deadline: ' + (d.deadline || ''), '', (d.details || '').trim().slice(0, 1500)];
     await deliver({ name: d.name.trim(), email: d.email.trim(), subject: ('Quote request: ' + service).slice(0, 150), message: lines.join('\n').trim() });
     m.className = 'ok'; m.textContent = tx('q_sent'); setTimeout(() => { if (qdlg.open) qdlg.close(); }, 2200);
+  } catch (err) { m.className = 'bad'; m.textContent = err.message; }
+  finally { btn.disabled = false; }
+});
+
+// ---- leave a testimonial (saved as "pending"; only shown after you approve it in the dashboard) ----
+const tdlg = $('#tdlg'), tform = $('#tform'); let tOpened = 0;
+$('#tLeave').onclick = () => { tform.reset(); $('#tMsg').textContent = ''; $('#tMsg').className = ''; tform.querySelectorAll('.err').forEach((x) => (x.textContent = '')); tOpened = Date.now(); tdlg.showModal(); };
+$('#tClose').onclick = () => tdlg.close();
+tdlg.addEventListener('click', (e) => { if (e.target === tdlg) tdlg.close(); });
+tform.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const m = $('#tMsg'), d = Object.fromEntries(new FormData(tform)), er = {}; m.className = ''; m.textContent = '';
+  if ((d.name || '').trim().length < 2) er.name = tx('q_e_name', 'Please enter your name.');
+  if ((d.quote || '').trim().length < 15) er.quote = tx('t_e_quote');
+  tform.querySelectorAll('.err').forEach((x) => (x.textContent = er[x.dataset.for] || ''));
+  if (Object.keys(er).length) return;
+  const btn = $('#tSend'); btn.disabled = true;
+  try {
+    if (DEMO) throw new Error('Demo mode: testimonials are not sent.');
+    if (d.website || Date.now() - tOpened < 3000) { m.className = 'ok'; m.textContent = tx('t_sent'); return; }   // bots: pretend it worked
+    let log = []; try { log = (JSON.parse(localStorage.getItem('testiLog')) || []).filter((x) => Date.now() - x < 3600000); } catch {}
+    if (log.length >= 1) throw new Error(tx('t_wait'));
+    await addDoc(collection(db, 'testimonials'), { author_name: d.name.trim(), author_role: (d.role || '').trim(), quote: d.quote.trim(), status: 'pending', created_at: serverTimestamp() });
+    try { localStorage.setItem('testiLog', JSON.stringify([...log, Date.now()])); } catch {}
+    if (cfg.notifyEmail) fetch('https://formsubmit.co/ajax/' + encodeURIComponent(cfg.notifyEmail), { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify({ _subject: 'New testimonial waiting for your approval', name: d.name.trim(), role: (d.role || '').trim(), testimonial: d.quote.trim() }) }).catch(() => {});
+    m.className = 'ok'; m.textContent = tx('t_sent'); tform.reset(); setTimeout(() => { if (tdlg.open) tdlg.close(); }, 2800);
   } catch (err) { m.className = 'bad'; m.textContent = err.message; }
   finally { btn.disabled = false; }
 });

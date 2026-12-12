@@ -94,7 +94,8 @@
 <section id="services" class="wrap"><h2 data-i18n="n_services">Services</h2><div id="svcBox" class="grid"><p class="muted">Loading…</p></div></section>
 
 <section id="blog" class="wrap"><h2 data-i18n="n_blog">Blog</h2><div id="blogBox" class="grid"><p class="muted">Loading…</p></div></section>
-<section id="testimonials" class="wrap"><h2 data-i18n="n_testimonials">Testimonials</h2><div id="testiBox" class="grid"><p class="muted">Loading…</p></div></section>
+<section id="testimonials" class="wrap"><h2 data-i18n="n_testimonials">Testimonials</h2><div id="testiBox" class="grid"><p class="muted">Loading…</p></div>
+  <p class="t-leave"><button id="tLeave" class="btn ghost" type="button" data-i18n="t_leave">Leave a testimonial</button></p></section>
 
 <section id="contact" class="wrap"><h2 data-i18n="n_contact">Contact</h2>
   <div class="contact">
@@ -137,6 +138,16 @@
     <label data-i18n="q_details">Extra details (optional)<textarea name="details" rows="3" maxlength="1500"></textarea></label>
     <button class="btn primary" id="qSend" type="submit" data-i18n="q_send">Send request</button>
     <p id="qMsg" role="status" aria-live="polite"></p>
+  </form></div></dialog>
+<dialog id="tdlg" aria-labelledby="tTitle"><div class="dlg-in"><button class="icon-btn close" id="tClose" type="button" aria-label="Close">&times;</button>
+  <h3 id="tTitle" data-i18n="t_title">Leave a testimonial</h3><p class="muted" data-i18n="t_note">Write a few sentences about working with me. It appears on the site after I approve it.</p>
+  <form id="tform" novalidate>
+    <div class="hp" aria-hidden="true"><label>Website <input name="website" tabindex="-1" autocomplete="off"></label></div>
+    <label data-i18n="f_name">Full name<input name="name" required maxlength="100" autocomplete="name"></label><small class="err" data-for="name"></small>
+    <label data-i18n="t_role">Role / company (optional)<input name="role" maxlength="100"></label>
+    <label data-i18n="t_quote">Your testimonial<textarea name="quote" rows="4" required maxlength="600"></textarea></label><small class="err" data-for="quote"></small>
+    <button class="btn primary" id="tSend" type="submit" data-i18n="t_send">Send testimonial</button>
+    <p id="tMsg" role="status" aria-live="polite"></p>
   </form></div></dialog>
 <script type="module" src="app.js"></script>
 </body>

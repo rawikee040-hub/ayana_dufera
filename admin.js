@@ -145,7 +145,7 @@ async function api(path, { method = 'GET', body } = {}) {
 
 // ---- resource definitions ----
 const S = (n, l, o = {}) => ({ n, l, t: 'text', ...o });
-const STATUS_DP = ['draft', 'published'], STATUS_AI = ['active', 'inactive'];
+const STATUS_DP = ['draft', 'published'], STATUS_AI = ['active', 'inactive'], STATUS_TS = ['pending', 'active', 'inactive'];
 // Optional translations: adds "in Afaan Oromoo" / "in Amharic" fields next to the English one. Empty = the English text is shown.
 const TR = (n, l, o = {}) => [S(n + '_om', l + ' in Afaan Oromoo (optional)', o), S(n + '_am', l + ' in Amharic (optional)', o)];
 const RES = {
@@ -205,11 +205,11 @@ const RES = {
     S('title', 'Title', { req: 1 }), S('summary', 'Short summary (shown on the card)', { t: 'textarea', rows: 2 }), S('content', 'Article text (blank line = new paragraph)', { t: 'textarea', rows: 12, req: 1 }),
     S('cover', 'Cover image (optional, auto-resized; shown on the card and at the top of the article)', { t: 'file', accept: 'image/jpeg,image/png,image/webp' }),
     S('tags', 'Tags (comma separated)'), S('published_date', 'Date', { t: 'date' }), S('status', 'Status', { t: 'select', opts: STATUS_DP })] },
-  testimonials: { label: 'Testimonials', one: 'testimonial', cols: ['author_name', 'author_role', 'display_order', 'status'], status: STATUS_AI, fields: [
+  testimonials: { label: 'Testimonials', one: 'testimonial', cols: ['author_name', 'author_role', 'display_order', 'status'], status: STATUS_TS, fields: [
     S('author_name', 'Name', { req: 1 }), S('author_role', 'Role / company'), S('quote', 'Testimonial', { t: 'textarea', rows: 4, req: 1 }), ...TR('quote', 'Testimonial', { t: 'textarea', rows: 4 }),
     S('photo', 'Photo of the person (optional, auto-resized, round)', { t: 'file', accept: 'image/jpeg,image/png,image/webp' }),
     S('source_url', 'Link to the original feedback (optional: LinkedIn post, Telegram, website, letter PDF)', { t: 'url' }), S('source_label', 'Link text (optional, e.g. View on LinkedIn)'),
-    S('display_order', 'Display order', { t: 'number' }), S('status', 'Status', { t: 'select', opts: STATUS_AI })] },
+    S('display_order', 'Display order', { t: 'number' }), S('status', 'Status', { t: 'select', opts: STATUS_TS })] },
   'social-links': { label: 'Social Links', one: 'link', cols: ['platform_name', 'profile_url', 'status'], status: STATUS_AI, fields: [
     S('platform_name', 'Platform', { req: 1 }), S('profile_url', 'Profile URL', { t: 'url', req: 1 }), S('icon', 'Icon (optional)'), S('display_order', 'Display order', { t: 'number' }), S('status', 'Status', { t: 'select', opts: STATUS_AI })] },
 };
@@ -309,7 +309,8 @@ listView.load = async (key, body, st) => {
     body.replaceChildren(
       data.length ? h('div', { class: 'tbl' }, h('table', {}, h('thead', {}, h('tr', {}, R.cols.map((c) => h('th', { text: label(c === 'category_id' ? 'category' : c === 'photo_url' ? 'picture' : c) })), h('th'))),
         h('tbody', {}, data.map((r) => h('tr', {}, R.cols.map((c) => h('td', {}, cell(c, r[c]))),
-          h('td', { class: 'act' }, h('button', { class: 'btn sm', onclick: () => editView(key, r.id) }, 'Edit'), ' ',
+          h('td', { class: 'act' }, key === 'testimonials' && r.status === 'pending' ? h('button', { class: 'btn sm primary', onclick: async () => { try { await updateDoc(doc(db, 'testimonials', r.id), { status: 'active' }); toast('Approved: it now shows on your site'); listView(key); unreadBadge(); } catch (e) { toast(e.message); } } }, 'Approve') : '', ' ',
+            h('button', { class: 'btn sm', onclick: () => editView(key, r.id) }, 'Edit'), ' ',
             h('button', { class: 'btn sm', onclick: () => editView(key, null, r.id) }, 'Copy'), ' ',
             h('button', { class: 'btn sm danger', onclick: () => del(key, r) }, 'Delete'))))))) : h('p', { class: 'muted', text: 'Nothing here yet.' }),
       meta.total_pages > 1 && h('div', { class: 'pager' }, h('button', { class: 'btn sm', disabled: st.page <= 1, onclick: () => { st.page--; listView.load(key, body, st); } }, '‹ Prev'),
@@ -525,7 +526,9 @@ async function unreadBadge() {
   try {
     const n = (await all('messages')).filter((x) => !x.is_read).length, a = document.querySelector('#nav a[data-k="messages"]');
     if (a) a.textContent = 'Messages' + (n ? ' (' + n + ' new)' : '');
-    document.title = (n ? '(' + n + ') ' : '') + 'Admin';
+    let p = 0; try { p = (await all('testimonials')).filter((x) => x.status === 'pending').length; } catch {}
+    const ta = document.querySelector('#nav a[data-k="testimonials"]'); if (ta) ta.textContent = 'Testimonials' + (p ? ' (' + p + ' new)' : '');
+    document.title = (n + p ? '(' + (n + p) + ') ' : '') + 'Admin';
   } catch {}
 }
 // Gallery: add many photos in one go (each becomes a published item; add titles later if you like).
