@@ -1,0 +1,26 @@
+name: Watch Ethiopian income tax law
+# Every Monday: opens an issue (GitHub emails you) if public pages mention an income tax proclamation you have not checked yet.
+# It never changes your site. Rates are edited by you in Admin > Settings.
+on:
+  schedule: [{ cron: '23 5 * * 1' }]
+  workflow_dispatch:
+permissions:
+  contents: read
+  issues: write
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - run: node scripts/watch-tax-law.mjs
+      - name: Open an issue if something new was found
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          if [ -f tax-watch-report.md ]; then
+            gh label create tax-law --color FBCA04 --description "Ethiopian income tax may have changed" --force
+            if [ -z "$(gh issue list --label tax-law --state open --json number --jq '.[0].number')" ]; then
+              gh issue create --title "Ethiopian income tax: possible new proclamation" --label tax-law --body-file tax-watch-report.md
+            fi
+          fi
