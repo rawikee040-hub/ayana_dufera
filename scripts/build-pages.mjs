@@ -85,7 +85,7 @@ for (const p of projects) {
   const body = `<article id="page">${p.category_name ? `<p class="pj-cat">${esc(p.category_name)}</p>` : ''}<h1>${esc(title)}</h1>${p.short_description ? `<p class="pj-short">${esc(p.short_description)}</p>` : ''}
 <div class="chips">${(p.technologies || []).map((t) => `<span class="chip">${esc(t)}</span>`).join('')}</div>
 <div class="cta">${live ? `<a class="btn primary" href="${esc(live)}" rel="noopener noreferrer">Live demo</a>` : ''}${repo ? `<a class="btn" href="${esc(repo)}" rel="noopener noreferrer">Source code</a>` : ''}</div>
-${sec('Overview', p.full_description)}${sec('Problem', p.problem_statement)}${sec('Objectives', p.objectives)}${sec('Main functionality', p.main_functionalities)}</article>`;
+${sec('Overview', p.full_description)}${sec('Problem', p.problem_statement)}${sec('Objectives', p.objectives)}${sec('Main functionality', p.main_functionalities)}${sec('Results', p.results)}</article>`;
   let h = tpl;
   h = sub(h, /<html lang="en" data-theme="dark">/, `<html lang="en" data-theme="dark" data-id="${esc(p.id)}">`);
   h = sub(h, /<meta charset="utf-8">/, '<meta charset="utf-8">\n<base href="../">');   // so style.css, project.js ... still load from the site root
