@@ -36,7 +36,7 @@ async function loadData() {
     return (await r.json()).filter((x) => x.document).map((x) => ({ id: x.document.name.split('/').pop(), updated: x.document.updateTime, ...fields(x.document.fields) }));
   };
   const pr = await fetch(`${API}/profile/main`); const profile = pr.ok ? fields((await pr.json()).fields) : {};
-  return { profile, projects: await published('projects'), posts: await published('posts') };
+  return { profile, projects: await published('projects'), posts: await published('posts'), lessons: await published('lessons') };
 }
 
 // ---------- helpers ----------
@@ -58,11 +58,11 @@ function imageUrl(key, url) {
 }
 
 // ---------- pages ----------
-const { profile, projects, posts } = await loadData();
+const { profile, projects, posts, lessons = [] } = await loadData();
 const owner = oneLine(profile.full_name, 80) || 'Portfolio';
 rmSync(OUT, { recursive: true, force: true }); mkdirSync(OUT, { recursive: true });
 const tpl = read('project.html');
-const urls = [{ loc: SITE + '/', freq: 'weekly' }, { loc: SITE + '/tools.html', freq: 'monthly' }];
+const urls = [{ loc: SITE + '/', freq: 'weekly' }, { loc: SITE + '/tools.html', freq: 'monthly' }, { loc: SITE + '/learn.html', freq: 'weekly' }];
 
 function headTags({ url, title, desc, image, type, extra = '' }) {
   return `<link rel="canonical" href="${esc(url)}">
@@ -159,9 +159,69 @@ ${paras(p.content || p.summary)}
   feedItems.push({ url, title, desc, date: day(p.published_date) });
 }
 
+
+// ---------- Learn guides (p/learn-<id>.html) ----------
+// Same text rules as learn.js: blank line = paragraph, "## " heading, "- " bullets, "1. " numbers, "> " tip box.
+const guideHtml = (text) => String(text || '').split(/\n{2,}/).map((x) => x.trim()).filter(Boolean).map((blk) => {
+  const lines = blk.split('\n').map((l) => l.trim()).filter(Boolean), li = (re) => lines.map((l) => `<li>${esc(l.replace(re, ''))}</li>`).join('');
+  if (/^##\s+/.test(lines[0])) return `<h2>${esc(lines[0].replace(/^##\s+/, ''))}</h2>` + (lines.length > 1 ? `<p>${esc(lines.slice(1).join('\n')).replace(/\n/g, '<br>')}</p>` : '');
+  if (lines.every((l) => /^[-*•]\s+/.test(l))) return `<ul>${li(/^[-*•]\s+/)}</ul>`;
+  if (lines.every((l) => /^\d+[.)]\s+/.test(l))) return `<ol>${li(/^\d+[.)]\s+/)}</ol>`;
+  if (lines.every((l) => /^>\s?/.test(l))) return `<blockquote>${esc(lines.map((l) => l.replace(/^>\s?/, '')).join('\n')).replace(/\n/g, '<br>')}</blockquote>`;
+  return `<p>${esc(lines.join('\n')).replace(/\n/g, '<br>')}</p>`;
+}).join('\n');
+let guideCount = 0;
+for (const g of lessons.filter((x) => OKID.test(x.id) && (x.kind || 'guide') === 'guide' && String(x.content || '').trim())) {
+  const url = `${SITE}/p/learn-${g.id}.html`, title = oneLine(g.title, 140) || 'Guide', desc = oneLine(g.summary || g.content, 200) || title, image = `${SITE}/og-image.png`;
+  const mins = Math.max(1, Math.round(String(g.content).split(/\s+/).filter(Boolean).length / 200));
+  const ld = `<script type="application/ld+json">${JSON.stringify({ '@context': 'https://schema.org', '@type': 'Article', headline: title, description: desc, url, author: { '@type': 'Person', name: owner }, dateModified: day(g.updated) || undefined }).replace(/</g, '\\u003c')}</script>`;
+  const html = `<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<base href="../">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${esc(title)} | ${esc(owner)}</title>
+<meta name="theme-color" content="#0d1321">
+<meta name="description" content="${esc(desc)}">
+<meta property="og:type" content="article">
+<meta property="og:title" content="${esc(title)}">
+<meta property="og:description" content="${esc(desc)}">
+<meta property="og:image" content="${esc(image)}">
+<meta name="twitter:card" content="summary_large_image">
+${headTags({ url, title, desc, image })}
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icon-192.png">
+<script>try{var t=localStorage.getItem('theme');if(!t&&matchMedia('(prefers-color-scheme: light)').matches)t='light';if(t){document.documentElement.dataset.theme=t}}catch(e){}</script>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Ethiopic:wght@400;600;700&amp;display=swap">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="learn.css">
+${ld}
+</head>
+<body>
+<a class="skip" href="${esc(url)}#main">Skip to content</a>
+<header class="nav"><div class="wrap bar"><a class="brand" href="./">${esc(owner)}</a></div></header>
+<main id="main" class="wrap ln">
+<p><a class="back" href="learn.html">&larr; All lessons</a></p>
+<article class="ln-article">
+<p class="muted">${mins} min read</p>
+<h1>${esc(title)}</h1>
+${g.summary ? `<p class="muted">${esc(g.summary)}</p>` : ''}
+${guideHtml(g.content)}
+<div class="cta"><a class="btn ghost" href="learn.html#g-${esc(g.id)}">Open on the site (English, Afaan Oromoo, Amharic)</a></div>
+</article>
+</main>
+<footer><div class="wrap"><p class="muted copy" style="margin:0">&copy; ${new Date().getUTCFullYear()} ${esc(owner)} <a href="learn.html">&larr; All lessons</a></p></div></footer>
+</body>
+</html>
+`;
+  writeFileSync(resolve(OUT, `learn-${g.id}.html`), html); guideCount++;
+  urls.push({ loc: url, mod: day(g.updated), freq: 'monthly' });
+}
+
 // ---------- sitemap + RSS ----------
 writeFileSync(resolve(ROOT, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map((u) => `  <url><loc>${esc(u.loc)}</loc>${u.mod ? `<lastmod>${u.mod}</lastmod>` : ''}<changefreq>${u.freq}</changefreq></url>`).join('\n')}\n</urlset>\n`);
 const rfc = (d) => (d ? new Date(d + 'T12:00:00Z').toUTCString() : null);
 writeFileSync(resolve(ROOT, 'feed.xml'), `<?xml version="1.0" encoding="UTF-8"?>\n<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom"><channel>\n<title>${esc(owner)}</title><link>${SITE}/</link><description>${esc(oneLine(profile.tagline, 200) || 'Articles by ' + owner)}</description><atom:link href="${SITE}/feed.xml" rel="self" type="application/rss+xml"/>\n${feedItems.map((i) => `<item><title>${esc(i.title)}</title><link>${esc(i.url)}</link><guid>${esc(i.url)}</guid>${rfc(i.date) ? `<pubDate>${rfc(i.date)}</pubDate>` : ''}<description>${esc(i.desc)}</description></item>`).join('\n')}\n</channel></rss>\n`);
 
-console.log(`Built ${projects.length} project page(s), ${sortedPosts.length} article page(s), sitemap.xml and feed.xml.`);
+console.log(`Built ${projects.length} project page(s), ${sortedPosts.length} article page(s), ${guideCount} guide page(s), sitemap.xml and feed.xml.`);
