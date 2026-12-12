@@ -162,17 +162,22 @@ ${paras(p.content || p.summary)}
 
 // ---------- Learn guides (p/learn-<id>.html) ----------
 // Same text rules as learn.js: blank line = paragraph, "## " heading, "- " bullets, "1. " numbers, "> " tip box.
-const guideHtml = (text) => String(text || '').split(/\n{2,}/).map((x) => x.trim()).filter(Boolean).map((blk) => {
+const IMGLINE = /^!\[([^\]]*)\]\(([^)\s]+)\)$/;
+const guideImg = (src) => { src = String(src).trim(); if (/^https?:\/\//i.test(src)) return safeUrl(src); return /^[\w./-]+$/.test(src) && !src.includes('..') ? src.replace(/^\.?\//, '') : null; };   // files in the repo root (the page uses <base href="../">)
+const guideBlocks = (text) => String(text || '').split(/\n{2,}/).map((x) => x.trim()).filter(Boolean).map((blk) => {
   const lines = blk.split('\n').map((l) => l.trim()).filter(Boolean), li = (re) => lines.map((l) => `<li>${esc(l.replace(re, ''))}</li>`).join('');
+  if (lines.every((l) => IMGLINE.test(l))) return lines.map((l) => { const [, alt, src] = l.match(IMGLINE), u = guideImg(src); return u ? `<figure class="ln-fig"><a href="${esc(u)}"><img src="${esc(u)}" alt="${esc(alt)}" loading="lazy"></a>${alt ? `<figcaption>${esc(alt)}</figcaption>` : ''}</figure>` : ''; }).join('\n');
   if (/^##\s+/.test(lines[0])) return `<h2>${esc(lines[0].replace(/^##\s+/, ''))}</h2>` + (lines.length > 1 ? `<p>${esc(lines.slice(1).join('\n')).replace(/\n/g, '<br>')}</p>` : '');
   if (lines.every((l) => /^[-*•]\s+/.test(l))) return `<ul>${li(/^[-*•]\s+/)}</ul>`;
   if (lines.every((l) => /^\d+[.)]\s+/.test(l))) return `<ol>${li(/^\d+[.)]\s+/)}</ol>`;
   if (lines.every((l) => /^>\s?/.test(l))) return `<blockquote>${esc(lines.map((l) => l.replace(/^>\s?/, '')).join('\n')).replace(/\n/g, '<br>')}</blockquote>`;
   return `<p>${esc(lines.join('\n')).replace(/\n/g, '<br>')}</p>`;
 }).join('\n');
+// A line with only ``` starts and ends a code box (same rule as learn.js).
+const guideHtml = (text) => String(text || '').replace(/\r/g, '').split(/^[ \t]*```[^\n]*$/m).map((part, i) => (i % 2 ? `<pre><code>${esc(part.replace(/^\n+|\s+$/g, ''))}</code></pre>` : guideBlocks(part))).join('\n');
 let guideCount = 0;
 for (const g of lessons.filter((x) => OKID.test(x.id) && (x.kind || 'guide') === 'guide' && String(x.content || '').trim())) {
-  const url = `${SITE}/p/learn-${g.id}.html`, title = oneLine(g.title, 140) || 'Guide', desc = oneLine(g.summary || g.content, 200) || title, image = `${SITE}/og-image.png`;
+  const url = `${SITE}/p/learn-${g.id}.html`, title = oneLine(g.title, 140) || 'Guide', desc = oneLine(g.summary || g.content, 200) || title, cover = imageUrl('learn-' + g.id, g.image_url), image = cover || `${SITE}/og-image.png`;
   const mins = Math.max(1, Math.round(String(g.content).split(/\s+/).filter(Boolean).length / 200));
   const ld = `<script type="application/ld+json">${JSON.stringify({ '@context': 'https://schema.org', '@type': 'Article', headline: title, description: desc, url, author: { '@type': 'Person', name: owner }, dateModified: day(g.updated) || undefined }).replace(/</g, '\\u003c')}</script>`;
   const html = `<!doctype html>
@@ -206,6 +211,7 @@ ${ld}
 <article class="ln-article">
 <p class="muted">${mins} min read</p>
 <h1>${esc(title)}</h1>
+${cover ? `<img class="ln-cover" src="${esc(cover)}" alt="${esc(title)}">` : ''}
 ${g.summary ? `<p class="muted">${esc(g.summary)}</p>` : ''}
 ${guideHtml(g.content)}
 <div class="cta"><a class="btn ghost" href="learn.html#g-${esc(g.id)}">Open on the site (English, Afaan Oromoo, Amharic)</a></div>
