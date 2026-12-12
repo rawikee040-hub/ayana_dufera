@@ -127,7 +127,7 @@ function render() {
     h('div', { class: 'cta' }, live, repo, shareBtn),
     demoBox,
     heroEl,
-    sec(tx('d_overview'), loc(P, 'full_description')), sec(tx('d_problem'), loc(P, 'problem_statement')), sec(tx('d_objectives'), loc(P, 'objectives')), sec(tx('d_func'), loc(P, 'main_functionalities')),
+    sec(tx('d_overview'), loc(P, 'full_description')), sec(tx('d_problem'), loc(P, 'problem_statement')), sec(tx('d_objectives'), loc(P, 'objectives')), sec(tx('d_func'), loc(P, 'main_functionalities')), sec(tx('d_results'), loc(P, 'results')),
     gallery, nav, rel].filter(Boolean));
 
   const imgs = [...$('#page').querySelectorAll('.shots img')];

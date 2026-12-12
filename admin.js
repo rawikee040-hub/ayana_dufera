@@ -104,13 +104,18 @@ async function api(path, { method = 'GET', body } = {}) {
   }
   if (key === 'messages') {
     const ref = id && doc(db, 'messages', id);
-    const map = (x) => ({ id: x.id, sender_name: x.name, sender_email: x.email, subject: x.subject, message: x.message, is_read: !!x.is_read, created_at: iso(x.created_at) });
+    const map = (x) => ({ id: x.id, sender_name: x.name, sender_email: x.email, subject: x.subject, message: x.message, is_read: !!x.is_read, status: x.status || 'new', note: x.note || '', created_at: iso(x.created_at) });
     if (m === 'DELETE') { await deleteDoc(ref); return out({}); }
-    if (m === 'PATCH') { await updateDoc(ref, { is_read: !!body.is_read }); return out({}); }
+    if (m === 'PATCH') {
+      const upd = {}; if ('is_read' in body) upd.is_read = !!body.is_read;
+      if ('status' in body) { if (!['new', 'replied', 'archived'].includes(body.status)) throw fail('Invalid status.'); upd.status = body.status; if (body.status !== 'new') upd.is_read = true; }
+      if ('note' in body) upd.note = String(body.note || '').slice(0, 2000);
+      await updateDoc(ref, upd); return out({});
+    }
     if (id) return out(map({ id, ...(await getDoc(ref)).data() }));
     const q = (params.get('q') || '').toLowerCase(), st = params.get('status');
     const list = (await all('messages')).sort((a, b) => ms(b.created_at) - ms(a.created_at))
-      .filter((x) => (!st || (st === 'read') === !!x.is_read) && (!q || [x.name, x.email, x.subject, x.message].join(' ').toLowerCase().includes(q))).map(map);
+      .filter((x) => (st === 'replied' || st === 'archived' ? (x.status || 'new') === st : st ? (st === 'read') === !!x.is_read && (x.status || 'new') !== 'archived' : (x.status || 'new') !== 'archived') && (!q || [x.name, x.email, x.subject, x.message].join(' ').toLowerCase().includes(q))).map(map);
     return paged(list, params);
   }
   const R = RES[key], c = COL[key];
@@ -154,9 +159,9 @@ const RES = {
     S('proficiency_level', 'Proficiency (0-100)', { t: 'number' }), S('icon', 'Icon (optional)'), S('display_order', 'Display order', { t: 'number' }), S('status', 'Status', { t: 'select', opts: STATUS_AI })] },
   projects: { label: 'Projects', one: 'project', cols: ['title', 'category_id', 'status', 'featured', 'completion_date'], status: STATUS_DP, fields: [
     S('title', 'Title', { req: 1 }), S('short_description', 'Short description', { t: 'textarea', rows: 2 }), S('full_description', 'Full description', { t: 'textarea', rows: 5 }),
-    S('problem_statement', 'Problem statement', { t: 'textarea', rows: 3 }), S('objectives', 'Objectives', { t: 'textarea', rows: 3 }), S('main_functionalities', 'Main functionalities', { t: 'textarea', rows: 3 }),
+    S('problem_statement', 'Problem statement', { t: 'textarea', rows: 3 }), S('objectives', 'Objectives', { t: 'textarea', rows: 3 }), S('main_functionalities', 'Main functionalities', { t: 'textarea', rows: 3 }), S('results', 'Results / impact (e.g. Used by 200 students; cut registration time from 10 to 2 minutes)', { t: 'textarea', rows: 3 }),
     ...TR('title', 'Title'), ...TR('short_description', 'Short description', { t: 'textarea', rows: 2 }), ...TR('full_description', 'Full description', { t: 'textarea', rows: 4 }),
-    ...TR('problem_statement', 'Problem statement', { t: 'textarea', rows: 3 }), ...TR('objectives', 'Objectives', { t: 'textarea', rows: 3 }), ...TR('main_functionalities', 'Main functionalities', { t: 'textarea', rows: 3 }),
+    ...TR('problem_statement', 'Problem statement', { t: 'textarea', rows: 3 }), ...TR('objectives', 'Objectives', { t: 'textarea', rows: 3 }), ...TR('main_functionalities', 'Main functionalities', { t: 'textarea', rows: 3 }), ...TR('results', 'Results / impact', { t: 'textarea', rows: 3 }),
     S('technologies', 'Technologies (comma separated)'), S('category_id', 'Category', { t: 'select', opts: 'cats' }), S('completion_date', 'Completion date', { t: 'date' }),
     S('github_url', 'GitHub URL', { t: 'url' }), S('live_demo_url', 'Live demo URL', { t: 'url' }),
     S('demo_logins', 'Demo logins, one per line:  Role | username | password   (shown PUBLICLY on the project page. Use demo accounts only, never real passwords)', { t: 'textarea', rows: 4 }), S('demo_note', 'Demo note (optional, e.g. "Data resets every night. Try adding a student.")'),
@@ -419,7 +424,7 @@ async function statsBox() {
 async function messagesView() {
   const st = state.messages ||= { page: 1, q: '', status: '' };
   const q = h('input', { type: 'search', placeholder: 'Search messages…', 'aria-label': 'Search messages' }); q.value = st.q;
-  const sel = h('select', { 'aria-label': 'Filter' }, [['', 'All'], ['unread', 'Unread'], ['read', 'Read']].map(([v, t]) => h('option', { value: v, text: t }))); sel.value = st.status;
+  const sel = h('select', { 'aria-label': 'Filter' }, [['', 'Inbox'], ['unread', 'Unread'], ['read', 'Read'], ['replied', 'Replied'], ['archived', 'Archived']].map(([v, t]) => h('option', { value: v, text: t }))); sel.value = st.status;
   const body = h('div');
   const markAll = h('button', { class: 'btn', type: 'button', text: 'Mark all as read' }), csvBtn = h('button', { class: 'btn', type: 'button', text: 'Download (.csv)' });
   markAll.onclick = async () => {
@@ -429,7 +434,7 @@ async function messagesView() {
     try {
       const cell = (v) => { let t = String(v == null ? '' : v); if (/^[=+\-@\t\r]/.test(t)) t = "'" + t; return '"' + t.replace(/"/g, '""') + '"'; };
       const rows = (await all('messages')).sort((a, b) => ms(b.created_at) - ms(a.created_at));
-      const lines = [['Date', 'Name', 'Email', 'Subject', 'Message', 'Read']].concat(rows.map((x) => [iso(x.created_at), x.name, x.email, x.subject, x.message, x.is_read ? 'yes' : 'no'])).map((r) => r.map(cell).join(','));
+      const lines = [['Date', 'Name', 'Email', 'Subject', 'Message', 'Read', 'Status', 'Note']].concat(rows.map((x) => [iso(x.created_at), x.name, x.email, x.subject, x.message, x.is_read ? 'yes' : 'no', x.status || 'new', x.note || ''])).map((r) => r.map(cell).join(','));
       const a = h('a', { href: URL.createObjectURL(new Blob(['\ufeff' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' })), download: 'messages-' + new Date().toISOString().slice(0, 10) + '.csv' });
       document.body.append(a); a.click(); a.remove(); toast('Downloaded ' + rows.length + ' messages');
     } catch (e) { toast(e.message); }
@@ -438,8 +443,8 @@ async function messagesView() {
   const load = async () => {
     try {
       const { data, meta } = await api('/admin/messages?' + new URLSearchParams({ page: st.page, per_page: 15, q: st.q, status: st.status }));
-      body.replaceChildren(data.length ? h('div', { class: 'tbl' }, h('table', {}, h('thead', {}, h('tr', {}, ['From', 'Subject', 'Date'].map((t) => h('th', { text: t })), h('th'))),
-        h('tbody', {}, data.map((m) => h('tr', { class: m.is_read ? '' : 'unread' }, h('td', { text: m.sender_name }), h('td', { text: m.subject }), h('td', { text: m.created_at }),
+      body.replaceChildren(data.length ? h('div', { class: 'tbl' }, h('table', {}, h('thead', {}, h('tr', {}, ['From', 'Subject', 'Status', 'Date'].map((t) => h('th', { text: t })), h('th'))),
+        h('tbody', {}, data.map((m) => h('tr', { class: m.is_read ? '' : 'unread' }, h('td', { text: m.sender_name }), h('td', { text: m.subject }), h('td', {}, h('span', { class: 'badge' + (m.status === 'replied' ? ' on' : ''), text: m.status }), m.note ? h('span', { class: 'muted', title: m.note, text: ' 📝' }) : ''), h('td', { text: m.created_at }),
           h('td', { class: 'act' }, h('button', { class: 'btn sm', onclick: () => openMsg(m.id, load) }, 'Open'), ' ',
             h('button', { class: 'btn sm danger', onclick: async () => { if (confirm('Delete this message?')) { await api('/admin/messages/' + m.id, { method: 'DELETE' }); load(); } } }, 'Delete'))))))) : h('p', { class: 'muted', text: 'No messages.' }),
         meta.total_pages > 1 && h('div', { class: 'pager' }, h('button', { class: 'btn sm', disabled: st.page <= 1, onclick: () => { st.page--; load(); } }, '‹ Prev'), `Page ${meta.page} of ${meta.total_pages}`,
@@ -456,7 +461,11 @@ async function openMsg(id, refresh) {
   const phone = (String(m.message).match(/\+?\d[\d\s().-]{7,}\d/) || [])[0], tgm = String(m.message).match(/(?:^|[\s(])@([A-Za-z0-9_]{5,32})\b/), tg = tgm && tgm[1];
   let wa = phone ? phone.replace(/\D/g, '') : ''; if (/^0\d{9}$/.test(wa)) wa = '251' + wa.slice(1); if (wa.length < 9 || wa.length > 15) wa = '';
   const toggle = h('button', { class: 'btn', onclick: async () => { await api('/admin/messages/' + id, { method: 'PATCH', body: { is_read: !m.is_read } }); dlg.close(); refresh(); } }, 'Mark as ' + (m.is_read ? 'unread' : 'read'));
+  const stSel = h('select', { 'aria-label': 'Status' }, [['new', 'New'], ['replied', 'Replied'], ['archived', 'Archived']].map(([v, t]) => h('option', { value: v, text: t }))); stSel.value = m.status || 'new';
+  const note = h('textarea', { rows: 3, maxlength: 2000, placeholder: 'Private note (only you can see this)', 'aria-label': 'Private note' }); note.value = m.note || '';
+  const saveSt = h('button', { class: 'btn primary', type: 'button', text: 'Save status & note', onclick: async () => { try { await api('/admin/messages/' + id, { method: 'PATCH', body: { status: stSel.value, note: note.value } }); toast('Saved'); dlg.close(); refresh(); unreadBadge(); } catch (e) { toast(e.message); } } });
   openDlg(h('h2', { text: m.subject }), h('p', { class: 'muted', text: `${m.sender_name} <${m.sender_email}> · ${m.created_at}` }), h('div', { class: 'msgbody', text: m.message }),
+    h('div', { class: 'msgf' }, h('label', {}, 'Status', stSel), h('label', {}, 'Private note', note), h('p', {}, saveSt)),
     h('p', { class: 'msgact' }, h('a', { class: 'btn primary', href: 'mailto:' + encodeURIComponent(m.sender_email).replace('%40', '@') + '?subject=' + encodeURIComponent('Re: ' + m.subject) }, 'Reply by email'), ' ',
       wa ? h('a', { class: 'btn', target: '_blank', rel: 'noopener noreferrer', href: 'https://wa.me/' + wa + '?text=' + encodeURIComponent('Hello ' + m.sender_name + ', thank you for your message (' + m.subject + ').') }, 'Reply on WhatsApp') : '', ' ',
       tg ? h('a', { class: 'btn', target: '_blank', rel: 'noopener noreferrer', href: 'https://t.me/' + tg }, 'Reply on Telegram') : '', ' ',
