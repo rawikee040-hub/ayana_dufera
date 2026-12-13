@@ -195,7 +195,7 @@ const RES = {
     S('note', 'Short note (optional, e.g. "Building a small API")'), ...TR('note', 'Note'), S('link_url', 'Link to the course or resource (optional)', { t: 'url' }),
     S('display_order', 'Display order', { t: 'number' }), S('status', 'Status', { t: 'select', opts: STATUS_AI })] },
   learn: { label: 'Learn', one: 'lesson', cols: ['title', 'kind', 'display_order', 'status'], status: STATUS_DP, fields: [
-    S('kind', 'Type (guide = an article, path = a list of steps to follow, download = a file)', { t: 'select', opts: ['guide', 'path', 'download'], req: 1 }),
+    S('kind', 'Type (guide = an article, path = a list of steps to follow, download = a file, link = a website that opens directly)', { t: 'select', opts: ['guide', 'path', 'download', 'link'], req: 1 }),
     S('title', 'Title', { req: 1 }), ...TR('title', 'Title'),
     S('summary', 'Short summary (shown on the card)', { t: 'textarea', rows: 2 }), ...TR('summary', 'Short summary', { t: 'textarea', rows: 2 }),
     S('image', 'Cover image (optional, auto-resized)', { t: 'file', accept: 'image/jpeg,image/png,image/webp' }),
@@ -204,6 +204,7 @@ const RES = {
     ...TR('content', 'Guide text', { t: 'textarea', rows: 8 }),
     S('steps', 'PATH STEPS, one per line: Step name | link (the link is optional)', { t: 'textarea', rows: 6 }), ...TR('steps', 'Path steps', { t: 'textarea', rows: 4 }),
     S('file_url', 'DOWNLOAD: file name or link (e.g. cv-template.pdf uploaded to this repo)'),
+    S('link_url', 'WEBSITE LINK (type = link): the full address, e.g. https://www.w3schools.com/', { t: 'url' }),
     S('display_order', 'Display order', { t: 'number' }), S('status', 'Status', { t: 'select', opts: STATUS_DP })] },
   awards: { label: 'Awards', one: 'award', cols: ['title', 'issuer', 'year', 'status'], status: STATUS_AI, fields: [
     S('title', 'Award title', { req: 1 }), ...TR('title', 'Title'), S('issuer', 'Given by (school, company, contest)'), S('year', 'Year (e.g. 2024)'),

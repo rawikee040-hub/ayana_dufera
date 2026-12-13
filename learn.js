@@ -18,13 +18,13 @@ const safe = (u) => { try { if (!String(u || '').trim()) return null; const x = 
 
 // ---------- interface text (your lessons stay exactly as you typed them) ----------
 const TXT = {
-  en: { back: '← Back to home', title: 'Learn', intro: 'Guides, learning paths and free downloads. Take what is useful to you.', paths: 'Learning paths', guides: 'Guides', downloads: 'Free downloads',
+  en: { back: '← Back to home', title: 'Learn', intro: 'Guides, learning paths and free downloads. Take what is useful to you.', paths: 'Learning paths', guides: 'Guides', links: 'Useful websites', downloads: 'Free downloads',
     empty: 'New lessons are on the way. Please check back soon.', read: 'Read', min: 'min read', all: '← All lessons', share: 'Share', download: 'Download', open: 'Open', community: 'Join my community', community_text: 'Ask questions and learn together.',
     beginner: 'Beginner', intermediate: 'Intermediate', advanced: 'Advanced', notfound: 'This lesson could not be found.', loading: 'Loading…', error: 'The lessons could not be loaded. Please try again later.', steps: 'steps' },
-  om: { back: '← Gara mana deebi\'i', title: 'Baradhu', intro: 'Qajeelfamoota, karaa barnootaa fi buufannoo bilisaa. Kan si fayyadu fudhadhu.', paths: 'Karaa barnootaa', guides: 'Qajeelfamoota', downloads: 'Buufannoo bilisaa',
+  om: { back: '← Gara mana deebi\'i', title: 'Baradhu', intro: 'Qajeelfamoota, karaa barnootaa fi buufannoo bilisaa. Kan si fayyadu fudhadhu.', paths: 'Karaa barnootaa', guides: 'Qajeelfamoota', links: 'Marsaalee fayyadoo', downloads: 'Buufannoo bilisaa',
     empty: 'Barnoonni haaraan dhiyaachaa jira. Mee booda deebi\'ii ilaali.', read: 'Dubbisi', min: 'daqiiqaa dubbisuu', all: '← Barnoota hunda', share: 'Qoodi', download: 'Buufadhu', open: 'Banuu', community: 'Hawaasa koo makamuu', community_text: 'Gaaffii gaafadhu, waliin baradhaa.',
     beginner: 'Jalqabaa', intermediate: 'Giddugaleessa', advanced: 'Ol-aanaa', notfound: 'Barnoonni kun hin argamne.', loading: 'Ni fe\'aa jira…', error: 'Barnoonni hin fe\'amne. Mee booda yaali.', steps: 'tarkaanfii' },
-  am: { back: '← ወደ መነሻ ተመለስ', title: 'ተማሩ', intro: 'መመሪያዎች፣ የመማሪያ መንገዶች እና ነፃ ማውረጃዎች። የሚጠቅምዎትን ይውሰዱ።', paths: 'የመማሪያ መንገዶች', guides: 'መመሪያዎች', downloads: 'ነፃ ማውረጃዎች',
+  am: { back: '← ወደ መነሻ ተመለስ', title: 'ተማሩ', intro: 'መመሪያዎች፣ የመማሪያ መንገዶች እና ነፃ ማውረጃዎች። የሚጠቅምዎትን ይውሰዱ።', paths: 'የመማሪያ መንገዶች', guides: 'መመሪያዎች', links: 'ጠቃሚ ድረ-ገጾች', downloads: 'ነፃ ማውረጃዎች',
     empty: 'አዲስ ትምህርቶች በቅርቡ ይመጣሉ። እባክዎ ቆይተው ይመለሱ።', read: 'አንብብ', min: 'ደቂቃ ንባብ', all: '← ሁሉም ትምህርቶች', share: 'አጋራ', download: 'አውርድ', open: 'ክፈት', community: 'ማህበረሰቤን ይቀላቀሉ', community_text: 'ጥያቄ ይጠይቁ፣ አብረን እንማር።',
     beginner: 'ጀማሪ', intermediate: 'መካከለኛ', advanced: 'ከፍተኛ', notfound: 'ይህ ትምህርት አልተገኘም።', loading: 'በመጫን ላይ…', error: 'ትምህርቶቹ አልተጫኑም። እባክዎ ቆይተው ይሞክሩ።', steps: 'ደረጃዎች' },
 };
@@ -90,6 +90,13 @@ function pathCard(p) {
 }
 const guideCard = (p) => h('a', { class: 'card', href: '#g-' + encodeURIComponent(p.id), 'aria-label': loc(p, 'title') },
   thumb(p), h('div', { class: 'ln-meta' }, levelChip(p), h('span', { class: 'muted', text: mins(p) + ' ' + t('min') })), h('h3', { text: loc(p, 'title') }), loc(p, 'summary') && h('p', { class: 'muted', text: loc(p, 'summary') }));
+// A website that teaches something: the whole card opens the site directly in a new tab.
+function linkCard(p) {
+  const u = safe(p.link_url), host = u ? new URL(u).hostname.replace(/^www\./, '') : '';
+  const kids = [thumb(p), h('h3', { text: loc(p, 'title') }), loc(p, 'summary') && h('p', { class: 'muted', text: loc(p, 'summary') }),
+    u ? h('span', { class: 'ln-go', text: t('open') + ' ↗  ' + host }) : null];
+  return u ? h('a', { class: 'card ln-link', href: u, target: '_blank', rel: 'noopener noreferrer', 'aria-label': loc(p, 'title') + ' (' + host + ')' }, kids) : h('div', { class: 'card' }, kids);
+}
 function dlCard(p) {
   const u = safe(p.file_url);
   return h('div', { class: 'card' }, thumb(p), h('h3', { text: loc(p, 'title') }), loc(p, 'summary') && h('p', { class: 'muted', text: loc(p, 'summary') }),
@@ -98,8 +105,8 @@ function dlCard(p) {
 function renderList() {
   const kind = (k) => items.filter((x) => (x.kind || 'guide') === k);
   const fill = (sec, box, list, build) => { $(sec).hidden = !list.length; $(box).replaceChildren(...list.map(build)); };
-  fill('#secPaths', '#paths', kind('path'), pathCard); fill('#secGuides', '#guides', kind('guide'), guideCard); fill('#secDl', '#dls', kind('download'), dlCard);
-  $('#hPaths').textContent = t('paths'); $('#hGuides').textContent = t('guides'); $('#hDl').textContent = t('downloads');
+  fill('#secPaths', '#paths', kind('path'), pathCard); fill('#secGuides', '#guides', kind('guide'), guideCard); fill('#secLinks', '#linkBox', kind('link'), linkCard); fill('#secDl', '#dls', kind('download'), dlCard);
+  $('#hPaths').textContent = t('paths'); $('#hGuides').textContent = t('guides'); $('#hLinks').textContent = t('links'); $('#hDl').textContent = t('downloads');
   const st = $('#lState'); st.hidden = ready && !failed && items.length > 0; st.textContent = !ready ? t('loading') : failed ? t('error') : t('empty');
   $('#hCom').textContent = t('community'); $('#pCom').textContent = t('community_text'); $('#aCom').textContent = t('open') + ' ↗';
   if (community) { $('#aCom').href = community; $('#secCom').hidden = false; } else $('#secCom').hidden = true;
