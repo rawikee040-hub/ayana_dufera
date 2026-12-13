@@ -14,7 +14,7 @@ function h(tag, attrs = {}, ...kids) {
     if (k === 'text') e.textContent = v; else if (k === 'class') e.className = v;
     else if (k.startsWith('on')) e.addEventListener(k.slice(2), v); else e.setAttribute(k, v === true ? '' : v);
   }
-  kids.flat().forEach((c) => { if (c != null && c !== false) e.append(c.nodeType ? c : document.createTextNode(c)); });
+  kids.flat(Infinity).forEach((c) => { if (c != null && c !== false) e.append(c.nodeType ? c : document.createTextNode(c)); });
   return e;
 }
 // keep stray `false`/null values from being printed as text
@@ -82,7 +82,8 @@ async function api(path, { method = 'GET', body } = {}) {
   if (key === 'me') return out({ admin: { email: auth.currentUser.email } });
   if (key === 'logout') { await au.signOut(auth); return out({}); }
   if (key === 'change-password') {
-    const { current_password: cur, new_password: nw, confirm_password: cf } = body, errors = {};
+    const { current_password: cur = '', new_password: nw = '', confirm_password: cf = '' } = body, errors = {};
+    if (!cur) errors.current_password = 'Enter your current password.';
     if (nw.length < 12) errors.new_password = 'Use at least 12 characters.';
     if (nw !== cf) errors.confirm_password = 'Passwords do not match.';
     if (Object.keys(errors).length) throw fail('Validation failed.', errors);
