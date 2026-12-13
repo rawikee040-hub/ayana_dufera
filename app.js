@@ -145,6 +145,35 @@ function applyContentLang() {
   const L = TXT_LABELS[document.documentElement.lang] || {};
   document.querySelectorAll('[data-pk]').forEach((e) => { e.textContent = L[e.dataset.pk] || e.dataset.en; });
 }
+// ---- desktop menu: links that do not fit the bar move into a "More" drop-down (the phone menu is unchanged) ----
+const navEl = $('#links'); let fitting = false, navObs;
+const moreBox = h('div', { class: 'more', hidden: true }, h('button', { class: 'more-btn', type: 'button', 'aria-haspopup': 'true', 'aria-expanded': 'false' }), h('div', { class: 'more-menu', hidden: true }));
+navEl.append(moreBox); [...navEl.querySelectorAll(':scope > a')].forEach((a, i) => { a.dataset.ord = i; });
+const moreBtn = moreBox.querySelector('.more-btn'), moreMenu = moreBox.querySelector('.more-menu');
+const closeMore = () => { moreMenu.hidden = true; moreBtn.setAttribute('aria-expanded', 'false'); };
+moreBtn.onclick = () => { const open = moreMenu.hidden; moreMenu.hidden = !open; moreBtn.setAttribute('aria-expanded', String(open)); };
+document.addEventListener('click', (e) => { if (!moreBox.contains(e.target)) closeMore(); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeMore(); });
+moreMenu.addEventListener('click', closeMore);
+function fitNav() {
+  if (fitting) return; fitting = true;
+  moreBtn.textContent = tx('n_more', 'More') + ' ▾';
+  const links = [...navEl.querySelectorAll('a')].sort((a, b) => a.dataset.ord - b.dataset.ord);
+  links.forEach((a) => navEl.insertBefore(a, moreBox)); moreMenu.replaceChildren(); moreBox.hidden = true; closeMore();
+  if (!matchMedia('(max-width: 860px)').matches) {
+    const movable = links.filter((a) => a.getAttribute('href') !== '#contact'); let i = movable.length - 1;
+    while (navEl.scrollWidth > navEl.clientWidth + 1 && i >= 0) { moreBox.hidden = false; moreMenu.prepend(movable[i]); i--; }
+    moreBox.hidden = !moreMenu.children.length;
+  }
+  moreBtn.classList.toggle('active', !!moreMenu.querySelector('[aria-current]'));
+  fitting = false; if (navObs) navObs.takeRecords();
+}
+let fitT; const fitSoon = () => { clearTimeout(fitT); fitT = setTimeout(fitNav, 60); };
+navObs = new MutationObserver(() => { if (!fitting) fitSoon(); }); navObs.observe(navEl, { childList: true, subtree: true });
+window.addEventListener('resize', fitSoon); window.addEventListener('load', fitSoon); document.addEventListener('langchange', fitSoon);
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitSoon);
+fitSoon();
+
 document.addEventListener('langchange', applyContentLang);
 // Re-draw the translated lists when the visitor switches language.
 document.addEventListener('langchange', () => { if (restArgs) renderRest(...restArgs); if (projectCache) loadProjects(); });
@@ -289,7 +318,15 @@ let installEv = null; const ib = $('#installBtn');
 window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installEv = e; ib.hidden = false; });
 ib.onclick = async () => { if (!installEv) return; installEv.prompt(); try { await installEv.userChoice; } catch {} installEv = null; ib.hidden = true; };
 window.addEventListener('appinstalled', () => { ib.hidden = true; });
-if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+if ('serviceWorker' in navigator && location.protocol === 'https:') {
+  // Updates: the service worker always asks GitHub for the newest files. When a new version takes over, reload once so the new files are used right away.
+  const hadSW = !!navigator.serviceWorker.controller; let reloaded = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    const typing = document.activeElement && /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName);
+    if (!hadSW || reloaded || typing || document.querySelector('dialog[open]')) return; reloaded = true; location.reload();
+  });
+  navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then((reg) => reg.update().catch(() => {})).catch(() => {});
+}
 
 const listSection = (box, items, msg, build) => items && items.length ? box.replaceChildren(...items.map(build)) : empty(box, msg);
 

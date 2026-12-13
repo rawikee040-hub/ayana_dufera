@@ -213,3 +213,13 @@ dialog.sh{width:min(440px,94vw)}.sh-url{word-break:break-all;font-size:.85rem;ma
 /* long names: keep the whole name visible; on narrow phones the buttons drop to a second row instead of squeezing the name */
 @media(max-width:860px){.bar{flex-wrap:wrap;padding-block:6px}}
 @media(max-width:480px){.brand{font-size:1.05rem;flex:1 1 100%;margin-right:0}.bar .lang{margin-left:auto}}
+
+/* desktop menu: one row, extra links go into a "More" drop-down */
+#links a{white-space:nowrap;flex:none}
+.more{position:relative;flex:none}.more[hidden]{display:none}
+.more-btn{font:inherit;font-size:.93rem;color:var(--muted);background:transparent;border:0;padding:6px 10px;border-radius:8px;cursor:pointer;white-space:nowrap}
+.more-btn:hover,.more-btn[aria-expanded=true]{color:var(--text);background:var(--bg2)}.more-btn.active{color:var(--accent);border-bottom:2px solid var(--accent)}
+.more-menu{position:absolute;top:calc(100% + 10px);right:0;min-width:210px;background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:6px;box-shadow:0 14px 40px rgba(0,0,0,.3);z-index:40;display:grid}
+.more-menu[hidden]{display:none}.more-menu a{display:block;padding:9px 12px;border-radius:8px}
+@media(min-width:861px){#links{flex:0 1 auto;min-width:0}.bar .lang{margin-left:0}}
+@media(max-width:860px){.more{display:none!important}}
