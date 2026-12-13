@@ -132,8 +132,12 @@ $('#shareBtn').onclick = () => openShare({ url: location.href, title: document.t
 $('#year').textContent = new Date().getFullYear();
 document.addEventListener('langchange', applyLang);
 window.addEventListener('hashchange', route);
+try { const c = localStorage.getItem('siteName'); if (c) { $('#brand').textContent = c; $('#fCopy').textContent = c; } } catch {}   // show the name instantly (saved from the last visit)
 applyLang(); countVisit();
-load().then(() => {
-  const name = settings.site_name || ''; if (name) { $('#brand').textContent = name; }
+load().then(async () => {
+  // same name as the home page header: site name from Settings, otherwise the full name from Profile
+  let name = settings.site_name || '';
+  if (!name) { try { const p = await getDoc(doc(db, 'profile', 'main')); if (p.exists()) name = p.data().full_name || ''; } catch {} }
+  if (name) { $('#brand').textContent = name; try { localStorage.setItem('siteName', name); } catch {} }
   $('#fCopy').textContent = $('#brand').textContent; applyLang();
 });
