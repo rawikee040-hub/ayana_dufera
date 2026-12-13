@@ -375,5 +375,13 @@ $('#themeBtn').onclick = () => applyTheme(root.dataset.theme === 'dark' ? 'light
 $('#shareBtn').onclick = () => openShare({ url: location.href, title: document.title });
 $('#year').textContent = new Date().getFullYear();
 document.addEventListener('langchange', applyLang);
+try { const c = localStorage.getItem('siteName'); if (c) { $('#brand').textContent = c; if ($('#fCopy')) $('#fCopy').textContent = c; } } catch {}   // show the name instantly (saved from the last visit)
 applyLang(); countVisit();
+// Show the owner's name in the header, same as the home page: site name from Settings, otherwise the full name from Profile.
+(async () => {
+  let name = '';
+  try { const s = await fs.getDoc(fs.doc(db, 'settings', 'main')); if (s.exists()) name = s.data().site_name || ''; } catch {}
+  if (!name) { try { const p = await fs.getDoc(fs.doc(db, 'profile', 'main')); if (p.exists()) name = p.data().full_name || ''; } catch {} }
+  if (name) { $('#brand').textContent = name; if ($('#fCopy')) $('#fCopy').textContent = name; try { localStorage.setItem('siteName', name); } catch {} applyLang(); }
+})();
 loadTaxRates().then(() => tools[3].refresh());   // rates edited in Admin > Settings
