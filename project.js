@@ -17,6 +17,7 @@ function h(tag, attrs = {}, ...kids) {
   return e;
 }
 const str = (v) => String(v || '');
+const YT = /(?:youtu\.be\/|youtube\.com\/(?:watch\?(?:[^#]*&)?v=|embed\/|shorts\/))([\w-]{11})/i, VF = /\.(mp4|webm|mov|m4v)([?#]|$)/i;
 const safe = (u) => { if (u == null || !String(u).trim()) return null; try { const x = new URL(String(u).trim(), location.href); return ['http:', 'https:'].includes(x.protocol) ? x.href : null; } catch { return null; } };
 const loc = (o, k) => (o && (o[k + '_' + root.lang] || o[k])) || '';
 const fmt = (d) => { if (!d) return ''; const dt = new Date(d + 'T00:00:00'), l = root.lang; try { return dt.toLocaleDateString(l === 'en' ? undefined : l, { year: 'numeric', month: 'long' }); } catch { return dt.toLocaleDateString(undefined, { year: 'numeric', month: 'long' }); } };
@@ -81,18 +82,41 @@ function render() {
   document.title = title + (owner ? ' | ' + owner : ' | Portfolio');
   const desc = (short || loc(P, 'full_description') || '').replace(/\s+/g, ' ').slice(0, 200);
   setMeta('meta[name=description]', desc); setMeta('meta[property="og:title"]', document.title); setMeta('meta[property="og:description"]', desc);
-  const img0 = (P.images && P.images[0] && P.images[0].url) || P.thumbnail_url;
+  const img0 = (P.images || []).map((i) => i && i.url).find((u) => u && !YT.test(u) && !VF.test(u)) || P.thumbnail_url;
   if (img0 && /^https?:/i.test(img0)) setMeta('meta[property="og:image"]', img0);
   $('#fCopy').textContent = owner;
   $('#brand').textContent = owner || 'Portfolio';
   $('#back').textContent = '← ' + tx('d_back', 'All projects'); $('#back2').textContent = '← ' + tx('d_back', 'All projects');
 
   const sec = (t, v) => v ? h('section', { class: 'pj-sec' }, h('h2', { text: t }), h('p', { text: v })) : null;
-  const shots = (P.images || []).filter((i) => i && i.url);
-  const hero = shots[0] ? shots[0].url : P.thumbnail_url;
+  // Photos and videos (one link per line in the dashboard). Only ONE picture is shown at first (the top picture);
+  // the rest stay hidden behind "Show more" and go away again with "Show less". YouTube links and video files play inside the page.
+  const media = (P.images || []).filter((i) => i && i.url).map((i) => {
+    const m = String(i.url).match(YT), v = safe(i.url);
+    return m && v ? { kind: 'yt', id: m[1], url: v } : VF.test(i.url) && v ? { kind: 'file', url: v } : { kind: 'photo', url: i.url, alt: i.alt_text || '' };
+  });
+  const photos = media.filter((m) => m.kind === 'photo'), photoList = photos.map((p) => ({ src: p.url, alt: p.alt || title }));
+  const heroM = photos[0] || null, hero = heroM ? heroM.url : P.thumbnail_url, rest = media.filter((m) => m !== heroM);
   const heroEl = hero ? h('img', { class: 'pj-hero', src: hero, alt: title, title: tx('d_enlarge', 'Tap to enlarge') }) : null;
-  const gallery = shots.length ? h('section', { class: 'pj-sec' }, h('h2', { text: tx('d_shots', 'Screenshots') }),
-    h('div', { class: 'shots' }, shots.map((i) => h('img', { src: i.url, alt: i.alt_text || title + ' screenshot', loading: 'lazy' })))) : null;
+  let shown = 0; const box = h('div', { class: 'shots' }), moreB = h('button', { class: 'btn ghost', type: 'button' }), lessB = h('button', { class: 'btn ghost', type: 'button' });
+  const tile = (m) => {
+    if (m.kind === 'photo') {
+      const im = h('img', { class: 'ph', src: m.url, alt: m.alt || title + ' screenshot', loading: 'lazy', tabindex: '0', title: tx('d_enlarge', 'Tap to enlarge') });
+      im.onclick = () => openLb(photoList, photos.indexOf(m)); im.onkeydown = (e) => { if (e.key === 'Enter') im.click(); }; return im;
+    }
+    const cover = m.kind === 'yt' ? h('img', { src: 'https://i.ytimg.com/vi/' + m.id + '/hqdefault.jpg', alt: '', loading: 'lazy' }) : h('video', { src: m.url + '#t=0.5', preload: 'metadata', muted: '', playsinline: '', 'aria-hidden': 'true' });
+    return h('button', { class: 'pv-tile', type: 'button', 'aria-label': tx('d_play', 'Play video'), onclick: () => playVideo(m) }, cover, h('span', { class: 'pv-play', 'aria-hidden': 'true', text: '▶' }));
+  };
+  const draw = () => {
+    box.replaceChildren(...rest.slice(0, shown).map(tile));
+    const left = rest.length - shown;
+    moreB.hidden = left <= 0; moreB.textContent = tx('g_more', 'Show more') + ' (' + left + ')';
+    lessB.hidden = shown <= 0; lessB.textContent = tx('g_less', 'Show less');
+  };
+  moreB.onclick = () => { shown = Math.min(rest.length, shown + 12); draw(); };
+  lessB.onclick = () => { shown = 0; draw(); (heroEl || moreB).scrollIntoView({ behavior: 'smooth', block: 'center' }); };
+  draw();
+  const gallery = rest.length ? h('section', { class: 'pj-sec' }, h('h2', { text: tx(media.some((m) => m.kind !== 'photo') ? 'd_media' : 'd_shots', 'Screenshots') }), box, h('p', { class: 'pj-more' }, moreB, ' ', lessB)) : null;
   const meta = [P.completion_date && tx('d_completed', 'Completed') + ': ' + fmt(P.completion_date)].filter(Boolean);
 
   const shareBtn = h('button', { class: 'btn ghost', type: 'button', onclick: () => openShare({ url: shareUrl || location.href, title, text: short || title }) }, tx('d_share'));
@@ -130,9 +154,22 @@ function render() {
     sec(tx('d_overview'), loc(P, 'full_description')), sec(tx('d_problem'), loc(P, 'problem_statement')), sec(tx('d_objectives'), loc(P, 'objectives')), sec(tx('d_func'), loc(P, 'main_functionalities')), sec(tx('d_results'), loc(P, 'results')),
     gallery, nav, rel].filter(Boolean));
 
-  const imgs = [...$('#page').querySelectorAll('.shots img')];
-  imgs.forEach((im, k) => { im.tabIndex = 0; im.title = tx('d_enlarge', 'Tap to enlarge'); im.onclick = () => openLb(imgs.map((x) => ({ src: x.src, alt: x.alt })), k); im.onkeydown = (e) => { if (e.key === 'Enter') im.click(); }; });
-  if (heroEl) { heroEl.onclick = () => (imgs.length ? openLb(imgs.map((x) => ({ src: x.src, alt: x.alt })), 0) : openLb([{ src: heroEl.src, alt: heroEl.alt }], 0)); }
+  if (heroEl) { heroEl.onclick = () => (photoList.length ? openLb(photoList, 0) : openLb([{ src: heroEl.src, alt: heroEl.alt }], 0)); }
+}
+// ---- video player (YouTube plays inside the page; video files too) ----
+let pvd;
+function playVideo(m) {
+  if (!pvd) {
+    pvd = h('dialog', { class: 'pv-dlg', 'aria-label': 'Video' }, h('button', { class: 'pv-x', type: 'button', 'aria-label': 'Close', text: '×' }), h('div', { class: 'pv-stage' }));
+    document.body.append(pvd);
+    pvd.querySelector('.pv-x').onclick = () => pvd.close();
+    pvd.addEventListener('click', (e) => { if (e.target === pvd) pvd.close(); });
+    pvd.addEventListener('close', () => pvd.querySelector('.pv-stage').replaceChildren());   // stops the video
+  }
+  pvd.querySelector('.pv-stage').replaceChildren(m.kind === 'yt'
+    ? h('iframe', { src: 'https://www.youtube-nocookie.com/embed/' + m.id + '?autoplay=1&rel=0&playsinline=1', allow: 'autoplay; encrypted-media; picture-in-picture; fullscreen', allowfullscreen: '', title: 'Video' })
+    : h('video', { src: m.url, controls: '', autoplay: '', playsinline: '' }));
+  if (!pvd.open) pvd.showModal();
 }
 document.addEventListener('langchange', render);
 load();
