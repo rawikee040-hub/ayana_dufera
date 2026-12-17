@@ -5,16 +5,21 @@ import * as cfg from './firebase-config.js';
 import { tx } from './i18n.js';
 import { countVisit } from './stats.js';
 import { openShare } from './share.js';
+import { initConsent, whenConsented } from './consent.js';
 const { collection, getDocs, getDoc, doc, query, where, addDoc, serverTimestamp, setDoc, increment } = fs;
 // Visitor statistics (Google Analytics via Firebase). View them in Firebase console > Analytics.
+// Loaded only after the visitor accepts (see consent.js).
 if (!new URLSearchParams(location.search).has('demo') && !['localhost', '127.0.0.1'].includes(location.hostname)) {
-  import('https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js').then(async (A) => {
-    const an = await import('https://www.gstatic.com/firebasejs/10.14.1/firebase-analytics.js');
-    if (!(await an.isSupported())) return;
-    const a = A.initializeApp({ ...cfg.firebaseConfig, measurementId: cfg.measurementId || 'G-BKVVE7DYWX' }, 'analytics');
-    an.getAnalytics(a);
-  }).catch(() => {});
+  whenConsented(() => {
+    import('https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js').then(async (A) => {
+      const an = await import('https://www.gstatic.com/firebasejs/10.14.1/firebase-analytics.js');
+      if (!(await an.isSupported())) return;
+      const a = A.initializeApp({ ...cfg.firebaseConfig, measurementId: cfg.measurementId || 'G-BKVVE7DYWX' }, 'analytics');
+      an.getAnalytics(a);
+    }).catch(() => {});
+  });
 }
+initConsent();
 const DEMO = new URLSearchParams(location.search).has('demo');   // ?demo=1 previews the layout with sample data
 const $ = (s) => document.querySelector(s);
 

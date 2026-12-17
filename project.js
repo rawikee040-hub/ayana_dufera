@@ -23,6 +23,7 @@ const loc = (o, k) => (o && (o[k + '_' + root.lang] || o[k])) || '';
 const fmt = (d) => { if (!d) return ''; const dt = new Date(d + 'T00:00:00'), l = root.lang; try { return dt.toLocaleDateString(l === 'en' ? undefined : l, { year: 'numeric', month: 'long' }); } catch { return dt.toLocaleDateString(undefined, { year: 'numeric', month: 'long' }); } };
 const link = (label, url, cls) => { const u = safe(url); return u ? h('a', { href: u, target: '_blank', rel: 'noopener noreferrer', class: cls, text: label }) : null; };
 const setMeta = (sel, v) => { const m = document.querySelector(sel); if (m) m.setAttribute('content', v); };
+if (!document.querySelector('link[rel="canonical"]') && new URLSearchParams(location.search).get('id')) { const cl = document.createElement('link'); cl.rel = 'canonical'; cl.href = location.origin + location.pathname + '?id=' + encodeURIComponent(new URLSearchParams(location.search).get('id')); document.head.append(cl); }
 
 // Theme: saved choice > system setting > dark. Also keeps the phone's browser bar colour in sync.
 const applyTheme = (t, save) => { root.dataset.theme = t; const m = document.querySelector('meta[name=theme-color]'); if (m) m.content = t === 'light' ? '#f5f7fc' : '#0d1321'; $('#themeBtn').setAttribute('aria-pressed', t === 'dark'); if (save) { try { localStorage.setItem('theme', t); } catch {} } };
