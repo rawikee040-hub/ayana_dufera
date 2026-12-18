@@ -91,8 +91,8 @@ function render() {
   $('#back').textContent = '← ' + tx('d_back', 'All projects'); $('#back2').textContent = '← ' + tx('d_back', 'All projects');
 
   const sec = (t, v) => v ? h('section', { class: 'pj-sec' }, h('h2', { text: t }), h('p', { text: v })) : null;
-  // Photos and videos (one link per line in the dashboard). Only ONE picture is shown at first (the top picture);
-  // the rest stay hidden behind "Show more" and go away again with "Show less". YouTube links and video files play inside the page.
+  // Photos and videos (one link per line in the dashboard). TWO pictures are shown at first (the top picture + the next one);
+  // the rest stay hidden behind "Show more" and fold back to two with "Show less". YouTube links and video files play inside the page.
   const uploaded = UP.filter((u) => u.photo_url).map((u) => ({ kind: 'photo', url: u.photo_url, alt: '' }));
   const media = uploaded.concat((P.images || []).filter((i) => i && i.url).map((i) => {
     const m = String(i.url).match(YT), v = safe(i.url);
@@ -101,7 +101,8 @@ function render() {
   const photos = media.filter((m) => m.kind === 'photo'), photoList = photos.map((p) => ({ src: p.url, alt: p.alt || title }));
   const heroM = photos[0] || null, hero = heroM ? heroM.url : P.thumbnail_url, rest = media.filter((m) => m !== heroM);
   const heroEl = hero ? h('img', { class: 'pj-hero', src: hero, alt: title, title: tx('d_enlarge', 'Tap to enlarge') }) : null;
-  let shown = 0; const box = h('div', { class: 'shots' }), moreB = h('button', { class: 'btn ghost', type: 'button' }), lessB = h('button', { class: 'btn ghost', type: 'button' });
+  const BASE = heroEl ? 1 : 2; let shown = Math.min(BASE, rest.length);   // two pictures visible at first: the top picture + one more
+  const box = h('div', { class: 'shots' }), moreB = h('button', { class: 'btn ghost', type: 'button' }), lessB = h('button', { class: 'btn ghost', type: 'button' });
   const tile = (m) => {
     if (m.kind === 'photo') {
       const im = h('img', { class: 'ph', src: m.url, alt: m.alt || title + ' screenshot', loading: 'lazy', tabindex: '0', title: tx('d_enlarge', 'Tap to enlarge') });
@@ -114,10 +115,10 @@ function render() {
     box.replaceChildren(...rest.slice(0, shown).map(tile));
     const left = rest.length - shown;
     moreB.hidden = left <= 0; moreB.textContent = tx('g_more', 'Show more') + ' (' + left + ')';
-    lessB.hidden = shown <= 0; lessB.textContent = tx('g_less', 'Show less');
+    lessB.hidden = shown <= BASE; lessB.textContent = tx('g_less', 'Show less');
   };
   moreB.onclick = () => { shown = Math.min(rest.length, shown + 12); draw(); };
-  lessB.onclick = () => { shown = 0; draw(); (heroEl || moreB).scrollIntoView({ behavior: 'smooth', block: 'center' }); };
+  lessB.onclick = () => { shown = Math.min(BASE, rest.length); draw(); (heroEl || moreB).scrollIntoView({ behavior: 'smooth', block: 'center' }); };
   draw();
   const gallery = rest.length ? h('section', { class: 'pj-sec' }, h('h2', { text: tx(media.some((m) => m.kind !== 'photo') ? 'd_media' : 'd_shots', 'Screenshots') }), box, h('p', { class: 'pj-more' }, moreB, ' ', lessB)) : null;
   const meta = [P.completion_date && tx('d_completed', 'Completed') + ': ' + fmt(P.completion_date)].filter(Boolean);
