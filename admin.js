@@ -2,7 +2,7 @@
 import { app, db, fs } from './fb.js';
 import * as au from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
 import { BACKUP_COLLECTIONS, makeBackup, parseBackup, decodeValue } from './backup.js';
-const { collection, getDocs, getDoc, doc, setDoc, addDoc, updateDoc, deleteDoc } = fs;
+const { collection, getDocs, getDoc, doc, setDoc, addDoc, updateDoc, deleteDoc, query, where } = fs;
 const auth = au.getAuth(app);
 let off; const authReady = new Promise((r) => { off = au.onAuthStateChanged(auth, () => { off && off(); r(); }); });
 const $ = (s) => document.querySelector(s);
@@ -166,7 +166,7 @@ const RES = {
     S('technologies', 'Technologies (comma separated)'), S('category_id', 'Category', { t: 'select', opts: 'cats' }), S('completion_date', 'Completion date', { t: 'date' }),
     S('github_url', 'GitHub URL', { t: 'url' }), S('live_demo_url', 'Live demo URL', { t: 'url' }),
     S('demo_logins', 'Demo logins, one per line:  Role | username | password   (shown PUBLICLY on the project page. Use demo accounts only, never real passwords)', { t: 'textarea', rows: 4 }), S('demo_note', 'Demo note (optional, e.g. "Data resets every night. Try adding a student.")'),
-    S('status', 'Status', { t: 'select', opts: STATUS_DP }), S('featured', 'Featured project', { t: 'checkbox' }), S('thumbnail', 'Thumbnail image (auto-resized)', { t: 'file', accept: 'image/jpeg,image/png,image/webp' }), S('images_text', 'Photos and videos: one link per line. Photo addresses show as pictures; YouTube links and video files (e.g. videos/demo.mp4) play inside the page. The first photo shows at the top, the others appear with Show more.', { t: 'textarea', rows: 4 })] },
+    S('status', 'Status', { t: 'select', opts: STATUS_DP }), S('featured', 'Featured project', { t: 'checkbox' }), S('thumbnail', 'Thumbnail image (auto-resized)', { t: 'file', accept: 'image/jpeg,image/png,image/webp' }), S('images_text', 'Videos and photo links: one link per line. YouTube links and video files (e.g. videos/demo.mp4) play inside the page; photo addresses show as pictures. To upload photos from your phone, use the Project photos box at the bottom of this form.', { t: 'textarea', rows: 4 })] },
   'project-categories': { label: 'Categories', one: 'category', cols: ['category_name', 'description'], fields: [S('category_name', 'Name', { req: 1 }), S('description', 'Description')] },
   education: { label: 'Education', one: 'record', cols: ['degree', 'institution_name', 'academic_status', 'status'], status: STATUS_DP, fields: [
     S('institution_name', 'Institution', { req: 1 }), S('degree', 'Degree / qualification', { req: 1 }), S('department', 'Department'),
@@ -293,7 +293,7 @@ function showErrors(form, err) {
 }
 async function submitForm(form, fields, path, method, btn, done) {
   btn.disabled = true;
-  try { await api(path, { method: 'POST', body: toFormData(form, fields, method) }); await done(); }
+  try { const res = await api(path, { method: 'POST', body: toFormData(form, fields, method) }); await done(res); }
   catch (e) { showErrors(form, e); toast(e.message); } finally { btn.disabled = false; }
 }
 
@@ -371,10 +371,46 @@ async function reorderView(key) {
   render(h('div', { class: 'head' }, h('h2', { text: 'Reorder: ' + R.label }), save, h('button', { class: 'btn', type: 'button', onclick: () => listView(key) }, 'Cancel')),
     h('p', { class: 'muted', text: 'Drag the ☰ handle (or use ▲ ▼) to move items. The top item shows first on your site. Then tap Save order.' }), ul);
 }
+// ---- project photos: pick many photos at once (like Gallery). Each photo is a small separate record, so a project can hold many. ----
+const listProjectMedia = async (pid) => (await getDocs(query(collection(db, 'projectMedia'), where('project_id', '==', pid)))).docs.map((d) => ({ id: d.id, ...d.data() })).sort((a, b) => (a.display_order | 0) - (b.display_order | 0) || (a.created_at | 0) - (b.created_at | 0));
+async function uploadProjectPhotos(pid, files, startAt, progress) {
+  let ok = 0;
+  for (const f of files) {
+    try { await addDoc(collection(db, 'projectMedia'), { project_id: pid, kind: 'photo', photo_url: await toDataUrl(f, false), display_order: startAt + ok + 1, status: 'published', created_at: Date.now() }); ok++; if (progress) progress(ok); } catch {}
+  }
+  return ok;
+}
+function projectMediaBox(pid, pending) {
+  let items = []; const list = h('div', { class: 'pm-list' }), msg = h('p', { class: 'muted' });
+  const input = h('input', { type: 'file', accept: 'image/jpeg,image/png,image/webp', multiple: true });
+  const draw = () => list.replaceChildren(...items.map((m, i) => h('div', { class: 'pm-item' }, h('img', { src: m.photo_url, alt: '' }), h('span', { class: 'pm-n', text: String(i + 1) }),
+    h('button', { class: 'btn sm', type: 'button', 'aria-label': 'Move up', onclick: () => move(i, -1) }, '▲'), h('button', { class: 'btn sm', type: 'button', 'aria-label': 'Move down', onclick: () => move(i, 1) }, '▼'),
+    h('button', { class: 'btn sm danger', type: 'button', onclick: () => remove(i) }, 'Remove'))));
+  const load = async () => { if (!pid) return; try { items = await listProjectMedia(pid); draw(); } catch (e) { msg.textContent = e.message; } };
+  const move = async (i, d) => {
+    const j = i + d; if (j < 0 || j >= items.length) return; [items[i], items[j]] = [items[j], items[i]];
+    try { await Promise.all(items.map((m, k) => (m.display_order === k + 1 ? null : updateDoc(doc(db, 'projectMedia', m.id), { display_order: k + 1 }))).filter(Boolean)); items.forEach((m, k) => (m.display_order = k + 1)); } catch (e) { toast(e.message); }
+    draw();
+  };
+  const remove = async (i) => {
+    if (!confirm('Remove this photo?')) return;
+    try { await deleteDoc(doc(db, 'projectMedia', items[i].id)); items.splice(i, 1); await Promise.all(items.map((m, k) => (m.display_order === k + 1 ? null : updateDoc(doc(db, 'projectMedia', m.id), { display_order: k + 1 }))).filter(Boolean)); items.forEach((m, k) => (m.display_order = k + 1)); } catch (e) { toast(e.message); }
+    draw();
+  };
+  input.onchange = async () => {
+    const files = [...input.files]; if (!files.length) return;
+    if (!pid) { pending.push(...files); msg.textContent = pending.length + ' photo(s) selected. They are uploaded when you tap Create.'; input.value = ''; return; }
+    msg.textContent = 'Uploading…'; const n = await uploadProjectPhotos(pid, files, items.length, (k) => (msg.textContent = 'Uploaded ' + k + ' of ' + files.length + '…'));
+    input.value = ''; await load(); msg.textContent = n === files.length ? 'Done: ' + n + ' photo(s) added. They are live on the project page.' : n + ' of ' + files.length + ' uploaded. Some photos failed, try those again.';
+  };
+  load();
+  return h('div', { class: 'pm-box' }, h('h3', { text: 'Project photos: choose many from your phone' }),
+    h('p', { class: 'muted', text: pid ? 'Select several photos at once. They are shrunk automatically and appear on the project page right away (the first one shows at the top, the rest behind "Show more"). For videos use the "Photos and videos" box above: a YouTube link, or a file in your repo like videos/demo.mp4.' : 'Select several photos now. They are uploaded when you tap Create. For videos use the "Photos and videos" box above.' }), input, msg, list);
+}
 async function del(key, r) {
   const name = r.title || r.topic || r.skill_name || r.degree || r.certificate_name || r.job_title || r.service_title || r.platform_name || r.category_name || 'this record';
   if (!confirm(`Delete "${name}"? This cannot be undone.`)) return;
-  try { await api(`/admin/${key}/${r.id}`, { method: 'DELETE' }); toast('Deleted'); listView.load(key, $('#view > div:last-child'), state[key]); } catch (e) { toast(e.message); }
+  try { if (key === 'projects') { for (const m of await listProjectMedia(r.id)) await deleteDoc(doc(db, 'projectMedia', m.id)); } await api(`/admin/${key}/${r.id}`, { method: 'DELETE' }); toast('Deleted'); listView.load(key, $('#view > div:last-child'), state[key]); } catch (e) { toast(e.message); }
 }
 async function editView(key, id, copyOf) {
   const R = RES[key];
@@ -391,8 +427,9 @@ async function editView(key, id, copyOf) {
     const form = await buildForm(R.fields, rec);
     const btn = h('button', { class: 'btn primary', type: 'submit', text: id ? 'Save changes' : 'Create' });
     form.append(btn);
-    form.onsubmit = (e) => { e.preventDefault(); submitForm(form, R.fields, id ? `/admin/${key}/${id}` : `/admin/${key}`, id ? 'PUT' : null, btn, () => { toast('Saved'); dlg.close(); listView(key); }); };
-    openDlg(h('h2', { text: (id ? 'Edit ' : copyOf ? 'Duplicate ' : 'Add ') + R.one }), copyOf ? h('p', { class: 'muted', text: 'This is a copy. Change what you need and tap Create. Pictures are not copied, so add them again if needed. It is saved as a draft / inactive.' }) : '', form);
+    const pending = [], mbox = key === 'projects' ? projectMediaBox(id || null, pending) : '';
+    form.onsubmit = (e) => { e.preventDefault(); submitForm(form, R.fields, id ? `/admin/${key}/${id}` : `/admin/${key}`, id ? 'PUT' : null, btn, async (res) => { if (key === 'projects' && !id && pending.length && res && res.data) { toast('Uploading photos…'); await uploadProjectPhotos(res.data.id, pending, 0); } toast('Saved'); dlg.close(); listView(key); }); };
+    openDlg(h('h2', { text: (id ? 'Edit ' : copyOf ? 'Duplicate ' : 'Add ') + R.one }), copyOf ? h('p', { class: 'muted', text: 'This is a copy. Change what you need and tap Create. Pictures are not copied, so add them again if needed. It is saved as a draft / inactive.' }) : '', form, mbox);
   } catch (e) { toast(e.message); }
 }
 

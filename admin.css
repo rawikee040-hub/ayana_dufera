@@ -37,3 +37,7 @@ img.th{width:44px;height:44px;object-fit:cover;border-radius:8px;display:block}
 .toolbar{flex-wrap:wrap}
 .btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
 .msgf{display:grid;gap:10px;margin:14px 0}
+
+.pm-box{margin-top:18px;padding-top:14px;border-top:1px solid var(--line)}.pm-box h3{margin:0 0 6px}
+.pm-list{display:grid;gap:8px;margin-top:10px}.pm-item{display:flex;align-items:center;gap:8px;padding:6px 8px;border:1px solid var(--line);border-radius:10px;background:var(--card)}
+.pm-item img{width:64px;height:48px;object-fit:cover;border-radius:6px;flex:none}.pm-n{flex:1;font-weight:700;color:var(--muted)}

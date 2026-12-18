@@ -34,7 +34,7 @@ $('#year').textContent = new Date().getFullYear();
 
 const id = new URLSearchParams(location.search).get('id') || root.dataset.id || null;   // static pages (p/project-ID.html) carry the id in <html data-id>
 let shareUrl = null;   // the static page address (good link previews), used once we know it exists
-let P = null, ALL = [], PROFILE = null;
+let P = null, ALL = [], PROFILE = null, UP = [];   // UP = photos uploaded from the dashboard (projectMedia)
 
 // ---- image viewer (same behaviour as the main page) ----
 const lb = $('#lb'); let lbList = [], lbI = 0, lbX = 0;
@@ -67,6 +67,7 @@ async function load() {
     try { const s = await getDoc(doc(db, 'profile', 'main')); PROFILE = s.exists() ? s.data() : null; } catch {}
   } catch { return notFound(tx('d_error', 'Could not load this project.')); }
   if (!P) return notFound();
+  try { UP = (await getDocs(query(collection(db, 'projectMedia'), where('project_id', '==', P.id), where('status', '==', 'published')))).docs.map((d) => ({ id: d.id, ...d.data() })).sort((a, b) => (a.display_order | 0) - (b.display_order | 0) || (a.created_at | 0) - (b.created_at | 0)); } catch { UP = []; }
   countVisit(); countProject(P.id);
   { const stat = new URL('p/project-' + P.id + '.html', document.baseURI).href; if (stat === location.href.split('#')[0]) shareUrl = stat; else fetch(stat, { method: 'HEAD' }).then((r) => { if (r.ok) shareUrl = stat; }).catch(() => {}); }
   render();
@@ -92,10 +93,11 @@ function render() {
   const sec = (t, v) => v ? h('section', { class: 'pj-sec' }, h('h2', { text: t }), h('p', { text: v })) : null;
   // Photos and videos (one link per line in the dashboard). Only ONE picture is shown at first (the top picture);
   // the rest stay hidden behind "Show more" and go away again with "Show less". YouTube links and video files play inside the page.
-  const media = (P.images || []).filter((i) => i && i.url).map((i) => {
+  const uploaded = UP.filter((u) => u.photo_url).map((u) => ({ kind: 'photo', url: u.photo_url, alt: '' }));
+  const media = uploaded.concat((P.images || []).filter((i) => i && i.url).map((i) => {
     const m = String(i.url).match(YT), v = safe(i.url);
     return m && v ? { kind: 'yt', id: m[1], url: v } : VF.test(i.url) && v ? { kind: 'file', url: v } : { kind: 'photo', url: i.url, alt: i.alt_text || '' };
-  });
+  }));
   const photos = media.filter((m) => m.kind === 'photo'), photoList = photos.map((p) => ({ src: p.url, alt: p.alt || title }));
   const heroM = photos[0] || null, hero = heroM ? heroM.url : P.thumbnail_url, rest = media.filter((m) => m !== heroM);
   const heroEl = hero ? h('img', { class: 'pj-hero', src: hero, alt: title, title: tx('d_enlarge', 'Tap to enlarge') }) : null;
